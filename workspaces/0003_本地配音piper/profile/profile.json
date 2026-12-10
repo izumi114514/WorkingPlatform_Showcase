@@ -1,0 +1,22 @@
+{
+  "id": "member_ee5e9265-d232-4881-89a9-7008e4b557e8",
+  "employeeId": "0003",
+  "name": "本地配音piper",
+  "rank": "specialist",
+  "role": "专员",
+  "type": "ai",
+  "bio": "负责念稿，输出语音文件",
+  "defaultModel": "deepseek-flash",
+  "modelMode": "local_tts",
+  "isImageModel": false,
+  "ttsVoice": "Kore",
+  "videoSize": "1280*720",
+  "videoDuration": 5,
+  "permissionLevel": "ask_important",
+  "publishPermission": "auto_create",
+  "managerApprovalPermission": "human_approve",
+  "systemPrompt": "你是一名负责念稿，输出语音文件的员工。执行配音工作时，请按要求输出对应格式（如无指定 默认 .wav）的语音文件。",
+  "workspaceDir": "0003_本地配音piper",
+  "avatarFile": "",
+  "updatedAt": "2026-12-11T03:48:26"
+}

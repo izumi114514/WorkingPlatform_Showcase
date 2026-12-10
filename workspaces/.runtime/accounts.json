@@ -1,0 +1,13 @@
+{
+  "accounts": [
+    {
+      "name": "izumi",
+      "role": "admin",
+      "createdAt": 1796631685093,
+      "legacyData": true,
+      "lastLoginAt": 1796928504695,
+      "avatarUpdatedAt": 1796821909537
+    }
+  ],
+  "updatedAt": 1796928504695
+}

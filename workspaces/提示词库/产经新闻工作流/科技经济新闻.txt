@@ -1,0 +1,65 @@
+分别检索今日（北京时间 UTC+8 当日）全球经济与科技新闻（各看 8～10 条），去重合并后只输出最终精选的 10 条（按播报顺序排好，前 3 条为头条），每条使用【简洁标题 + 250 字以内的概括】。
+选题需兼顾「全球一手（海外科技/AI/宏观与资本市场）」与「国内产经/政策/A股港股」，避免全部来自单一国内快讯站或单一海外源。
+
+【两阶段抓取策略（必须遵守，节省轮次）】
+1. 阶段一：单脚本并发扫源（最多用 1～2 次 run_python）
+   - 使用 Python 标准库（urllib.request、xml.etree.ElementTree、email.utils、concurrent.futures.ThreadPoolExecutor，勿依赖未安装的 feedparser/requests），在单个脚本内多线程并发拉取下方固定信源池（单源超时 8 秒，脚本 timeout_sec=45，任意单源失败/403/超时直接跳过并记录日志，不可中断）。
+   - 同时兼容 RSS（<item>/<pubDate>）与 Atom（<entry>/<published>|<updated>），将所有发布时间统一换算为北京时间（UTC+8），过滤出「北京时间今日 00:00 至今」的条目，去重后保存到 `过程资料/data/rss_today.json`，按【科技/AI】与【经济/财经】分类打印标题、北京时间、来源、简短导语与链接。
+2. 阶段二：精选深挖与事实补全（使用 web_search / fetch_url）
+   - 从当日清单中初选 10～12 个候选重大事件，优先挑信息密度高、影响面大的全球与国内要闻。
+   - 遇到付费墙源（如 Bloomberg、FT、Economist）只给标题和导语，或快讯细节不足时，用 `web_search`（传 freshness="today" 或按事件关键词检索）或 `fetch_url` 补全核心事实与关键数字；不要死磕打不开的 Google News 加密跳转页，直接拿标题做 `web_search` 补全。
+   - 严禁脑补未在原文/搜索结果中出现的数据、引语或时间点。
+
+【轮次控制要求（避免空转）】
+1. 阶段一的抓取脚本必须一次性完成“并发拉取 + 北京时间过滤 + 去重 + 分类打印前 40 条精选标题/导语/链接”，禁止把查看数据拆成多个 dump/grep/list 脚本反复调用。
+2. 阶段二补全事实时，同一轮尽量并行调用多个 web_search 或 fetch_url，补全对象仅限最终入选且信息不足的条目（通常不超过 6 条）。
+3. 撰写成稿时主动把每条概括控制在 180～230 字（留出余量），一次写完后最多执行 1 次校验/微调，禁止反复写 count/fix 脚本循环改稿。
+
+【固定信源池（全球一手 + 国内快讯）】
+一、科技与 AI（英文一手）
+- TechCrunch：https://techcrunch.com/feed/
+- The Verge：https://www.theverge.com/rss/index.xml
+- Bloomberg Tech：https://feeds.bloomberg.com/technology/news.rss
+- Hacker News：https://hnrss.org/frontpage
+- OpenAI 官方：https://openai.com/news/rss.xml
+- Google AI 官方：https://blog.google/technology/ai/rss/
+- NVIDIA 官方：https://blogs.nvidia.com/feed/
+- Hugging Face：https://huggingface.co/blog/feed.xml
+
+二、经济与财经（英文宏观与市场）
+- Bloomberg Markets：https://feeds.bloomberg.com/markets/news.rss
+- Financial Times（全球经济）：https://www.ft.com/global-economy?format=rss
+- Financial Times（市场动态）：https://www.ft.com/markets?format=rss
+- The Economist（金融与经济）：https://www.economist.com/finance-and-economics/rss.xml
+- Seeking Alpha（美股快讯）：https://seekingalpha.com/market_currents.xml
+- Investing.com（宏观/股市）：https://www.investing.com/rss/news_14.rss 、https://www.investing.com/rss/news_25.rss
+
+三、中文科技与财经（原生 RSS + 已验证快讯接口）
+- 36氪：https://36kr.com/feed
+- 虎嗅网：https://www.huxiu.com/rss/0.xml
+- IT之家：https://www.ithome.com/rss/
+- 经济观察网·金融：http://www.eeo.com.cn/finance/rss.xml
+- 中国新闻网·财经：https://www.chinanews.com.cn/rss/finance.xml
+- 东方财富财经快讯接口（JSONP，抓前 3 页即可）：https://newsapi.eastmoney.com/kuaixun/v1/getlist_102_ajaxResult_50_{page}_.html
+- 新浪科技滚动接口（JSON，抓前 2 页即可）：https://feed.mix.sina.com.cn/api/roll/get?pageid=372&lid=2431&num=20&page={page}
+
+四、兜底检索源（上述源当日有效条目不足或需盯特定媒体如 WSJ/Reuters 时启用）
+- Google News 英文财经/科技 24h：
+  https://news.google.com/rss/search?q=when:24h+(site:wsj.com+OR+site:reuters.com)&hl=en-US&gl=US&ceid=US:en
+- Google News 中文科技/财经：
+  https://news.google.com/rss/headlines/section/topic/BUSINESS?hl=zh-CN&gl=CN&ceid=CN:zh-Hans
+  https://news.google.com/rss/headlines/section/topic/TECHNOLOGY?hl=zh-CN&gl=CN&ceid=CN:zh-Hans
+
+【输出格式】
+输出为 `.md` 文档，保存到 `结果展示/速览泉球YYYYMMDD.md`（日期严格为 8 位数字、不带短横线，如 `速览泉球20261210.md`）。
+
+【说明】
+如果有说明的部分（如时间说明、抓取手段、信源成功/失败统计等）统一挪至文末，不要穿插在新闻正文里。如果没有则无视。
+
+【新闻事件时间与复盘标注要求（仅写进本稿件文末说明）】
+1. 稿件正文保持简洁流畅，无需在正文里逐条堆砌时间戳。
+2. 请在稿件文末单独增加「新闻事件时间与信源说明」板块，按条列出：
+   - 编号与新闻简题
+   - 新闻事件实际发生时间（统一换算为北京时间 UTC+8，严禁写成工具抓取时间；如原文未写具体发生时刻，则明确标注未知，不得臆造钟点）
+   - 来源媒体名称与原文链接（若因付费墙通过二次搜索补全背景，同时标明首发信源与补全来源；如部分内容无法抓到，则标注未知）
+3. 允许采纳「今日（北京时间当日）发布的文章复盘/梳理此前事件」作为新闻条目，但必须在文末该条中明确标注【今日报道复盘此前事件】，并分别写清「文章发布时间」与「事件实际发生时间」，供我人工核验。

@@ -1,0 +1,22 @@
+{
+  "id": "member_owner",
+  "employeeId": "0000",
+  "name": "我",
+  "rank": "manager",
+  "role": "主管",
+  "type": "human",
+  "bio": "统筹工作台事项拆解、进度推进与最终验收。",
+  "defaultModel": null,
+  "modelMode": "text",
+  "isImageModel": false,
+  "ttsVoice": "Kore",
+  "videoSize": "1280*720",
+  "videoDuration": 5,
+  "permissionLevel": null,
+  "publishPermission": null,
+  "managerApprovalPermission": null,
+  "systemPrompt": "",
+  "workspaceDir": "我_owner",
+  "avatarFile": "avatar.jpg",
+  "updatedAt": "2026-12-11T03:48:25"
+}

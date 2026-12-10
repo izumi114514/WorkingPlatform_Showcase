@@ -1,0 +1,42 @@
+{
+  "name": "新闻简讯2.0",
+  "composition": "NewsBriefing2",
+  "summary": "明亮演播室改版：去圆角框、色带分区、按内容自动切换 4 种版式、页内二段式视觉节奏与色块划过转场，支持横屏 16:9 / 竖屏 9:16 开关切换",
+  "source": "基于新闻简报 1.0 共享时间轴与 7 种图表重构的 2.0 演播室版",
+  "component": {
+    "path": "remotion_studio/src/newsbrief2/NewsBriefing2.tsx",
+    "help": "2.0 主模板：串联明亮演播室背景、色块划过转场、自动多版式舞台、底栏新闻条与横竖屏自适应。"
+  },
+  "style": {
+    "doc": "remotion_studio/src/newsbrief2/STYLE.md",
+    "code": "remotion_studio/src/newsbrief2/theme2.ts",
+    "help": "明亮演播室配色、横竖屏双画幅尺寸与去框分区规范。"
+  },
+  "skill": {
+    "doc": "remotion_studio/src/newsbrief2/SKILL.md",
+    "help": "任务选「模板(新闻简讯2.0)」时自动附在模型提示里，与 1.0 JSON 完全兼容，另支持可选 layout 指定版式。"
+  },
+  "groups": [
+    {
+      "title": "2.0 演播室版面组件",
+      "items": [
+        { "name": "演播室背景 StudioBackdrop2", "path": "remotion_studio/src/newsbrief2/components/StudioBackdrop2.tsx", "desc": "通透中蓝演播室渐变 + 缓慢斜向扫光 + 边缘情绪色带（零重阴影/模糊）。" },
+        { "name": "色块转场 WipeCurtain2", "path": "remotion_studio/src/newsbrief2/components/WipeCurtain2.tsx", "desc": "切点处双色斜条划过转场，轻量 GPU 合成，无需同时挂载两页 DOM。" },
+        { "name": "精简顶栏 BroadcastHeader2", "path": "remotion_studio/src/newsbrief2/components/BroadcastHeader2.tsx", "desc": "横屏单行、竖屏双行紧凑顶栏，实体色块节目徽标 + 进度条格。" },
+        { "name": "多版式舞台 StoryStage2", "path": "remotion_studio/src/newsbrief2/components/StoryStage2.tsx", "desc": "支持 chart-wide / hero-number / split-visual / quote-focus 四种版式、数字滚动计数、要点实时高亮与有图时的页内二段切换。" },
+        { "name": "过场页 StoryIntro2", "path": "remotion_studio/src/newsbrief2/components/StoryIntro2.tsx", "desc": "有图时全出血 Ken Burns 慢推 + 底部色带标题；无图时大号透明数字水印导视。" },
+        { "name": "下栏与字幕 LowerThirdCaption2", "path": "remotion_studio/src/newsbrief2/components/LowerThirdCaption2.tsx", "desc": "电视新闻底部锚点条 + 全片进度条 + 独立字幕浮层（完全响应字号与字幕位置调节）。" },
+        { "name": "开场 OpeningScene2", "path": "remotion_studio/src/newsbrief2/components/OpeningScene2.tsx", "desc": "频道色标 + 扫线大标题 + 编号话题节目单。" },
+        { "name": "片尾 ClosingScene2", "path": "remotion_studio/src/newsbrief2/components/ClosingScene2.tsx", "desc": "去框编号色条回顾清单与收束语。" }
+      ]
+    },
+    {
+      "title": "版式调度与共享基础",
+      "items": [
+        { "name": "版式选择器 layoutSelect", "path": "remotion_studio/src/newsbrief2/layoutSelect.ts", "desc": "纯函数：根据图表类型、插图和情绪自动选版式并防相邻重复，同时提供滚动数字解析。" },
+        { "name": "时间排布 layout（共享）", "path": "remotion_studio/src/newsbrief/layout.ts", "desc": "与 1.0 共用配音时间轴、字幕偏移与过场时长计算。" },
+        { "name": "7 种图表（共享）", "path": "remotion_studio/src/newsbrief/charts/index.tsx", "desc": "与 1.0 共用 trend / rings / bars / gauge / timeline / hub / stats 全部 7 种图表。" }
+      ]
+    }
+  ]
+}

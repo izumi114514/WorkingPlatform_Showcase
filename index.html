@@ -1,0 +1,3354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工作台 · 任务与人员协作中心</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=03410" />
+  <!-- 可安装成桌面应用（Edge 菜单「应用 → 将此站点作为应用安装」），应用名和图标见 manifest.json -->
+  <link rel="manifest" href="manifest.json?v=04900" />
+  <link rel="apple-touch-icon" href="icons/app-192.png" />
+  <meta name="theme-color" content="#4f46e5" />
+  <script>
+    // 安装成应用后：本地服务没启动时显示「服务未启动」说明页（见 sw.js），不拦截其他请求
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
+    }
+  </script>
+  <link rel="stylesheet" href="src/styles/main.css?v=05003" />
+  <script defer src="src/js/task-inputs.js?v=02863"></script>
+  <!-- account.js 要在所有发请求的脚本之前：它给发往本地服务的请求带上账号名 -->
+  <script defer src="src/js/account.js?v=05001"></script>
+  <script defer src="src/js/app-presence.js?v=04910"></script>
+  <script defer src="src/js/state-sync.js?v=03400"></script>
+  <script defer src="src/js/store.js?v=05003"></script>
+  <script defer src="src/js/gemini.js?v=04994"></script>
+  <script defer src="src/js/narration-voices.js?v=02870"></script>
+  <!-- 界面按板块拆分：core.js 最先、main.js 最后，其余顺序不限 -->
+  <script defer src="src/js/ui/core.js?v=05000"></script>
+  <script defer src="src/js/ui/dashboard.js?v=05001"></script>
+  <script defer src="src/js/ui/tools.js?v=04996"></script>
+  <script defer src="src/js/ui/market.js?v=04911"></script>
+  <script defer src="src/js/ui/board.js?v=05000"></script>
+  <script defer src="src/js/ui/members.js?v=04701"></script>
+  <script defer src="src/js/ui/project-library.js?v=04951"></script>
+  <script defer src="src/js/ui/prompt-library.js?v=04992"></script>
+  <script defer src="src/js/ui/settings.js?v=04993"></script>
+  <script defer src="src/js/ui/task-create.js?v=04990"></script>
+  <script defer src="src/js/ui/task-group.js?v=05003"></script>
+  <script defer src="src/js/ui/task-actions.js?v=04995"></script>
+  <script defer src="src/js/ui/task-history.js?v=05003"></script>
+  <script defer src="src/js/ui/task-modal.js?v=05003"></script>
+  <script defer src="src/js/ui/memo.js?v=04911"></script>
+  <script defer src="src/js/ui/main.js?v=04996"></script>
+  <script defer src="src/js/app.js?v=03400"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 顶部导航栏 -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+            </svg>
+          </span>
+          <h1 class="brand-title">工作台</h1>
+        </div>
+        <span class="topbar-divider" aria-hidden="true"></span>
+        <span id="currentDate" class="date-label"></span>
+      </div>
+
+      <!-- 工作台视图切换 -->
+      <nav class="view-switcher" aria-label="工作台视图切换">
+        <button type="button" class="view-tab active" data-view="all">
+          <svg class="view-tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 10.5L12 3l9 7.5"></path>
+            <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+            <path d="M9.5 21v-6h5v6"></path>
+          </svg>
+          <span>首页</span>
+        </button>
+        <button type="button" class="view-tab" data-view="tasks">
+          <svg class="view-tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <polyline points="8.5 12.5 11 15 16 9.5"></polyline>
+          </svg>
+          <span>任务</span>
+        </button>
+        <button type="button" class="view-tab" data-view="members">
+          <svg class="view-tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+            <circle cx="9" cy="7" r="4"></circle>
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+            <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+          </svg>
+          <span>人员</span>
+        </button>
+        <button type="button" class="view-tab" data-view="projects">
+          <svg class="view-tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z"></path>
+          </svg>
+          <span>项目库</span>
+        </button>
+        <button type="button" class="view-tab" data-view="utilities">
+          <svg class="view-tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+          </svg>
+          <span>小工具</span>
+        </button>
+        <button type="button" class="view-tab" data-view="settings">
+          <svg class="view-tab-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span>设置管理</span>
+        </button>
+      </nav>
+
+      <div class="topbar-right">
+        <button type="button" id="openGeminiSettingsBtn" class="gemini-status-btn" title="配置 AI 模型与厂商 API">
+          <span id="geminiStatusDot" class="status-dot unconfigured"></span>
+          <span id="geminiStatusText">配置模型</span>
+        </button>
+
+        <button type="button" id="themeToggleBtn" class="icon-btn" title="切换深色/浅色模式" aria-label="切换主题">
+          <svg id="themeIconSun" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg id="themeIconMoon" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 主工作区：模块卡片容器 -->
+    <main class="workspace" id="workspaceMain">
+      <!-- ==================== 【首页仪表盘】卡片 ==================== -->
+      <section class="module-card dashboard-card" id="homeDashboardCard" aria-label="首页仪表盘">
+        <div id="environmentStartupNotice" class="environment-startup-notice" hidden>
+          <span id="environmentStartupMessage" role="status"></span>
+          <button type="button" id="environmentStartupOpenBtn" class="text-btn">查看环境检测</button>
+        </div>
+        <div class="dashboard-layout">
+          <!-- 左侧上下两张独立卡片：上卡纯净背景图 / 下卡欢迎语 + 状态 + 时钟与天气 -->
+          <div class="dashboard-left-col">
+            <!-- 卡片 1：纯净自定义背景图 -->
+            <div id="dashboardVisual" class="dashboard-visual">
+              <div class="dashboard-visual-stage">
+                <div class="dashboard-visual-tools">
+                  <input type="file" id="dashboardBgInput" accept="image/*" hidden />
+                  <button type="button" id="uploadDashboardBgBtn" class="glass-btn">🖼 上传背景图</button>
+                  <button type="button" id="resetDashboardBgBtn" class="glass-btn" hidden>恢复默认</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 卡片 2：独立的欢迎语 / 状态 + 右侧时钟与天气 -->
+            <div class="dash-widget dashboard-info-card">
+              <div class="dashboard-caption-main">
+                <p id="dashboardGreeting" class="dashboard-greeting">欢迎回到工作台</p>
+                <p id="dashboardPulseText" class="dashboard-pulse">待做 0 · 进行中 0 · 待验收 0 · 已完成 0</p>
+              </div>
+
+              <div class="dashboard-caption-widgets">
+                <!-- 1. 时钟 -->
+                <div class="info-strip-block widget-clock" aria-label="实时时钟">
+                  <span id="dashClockTime" class="clock-time">--:--:--</span>
+                  <div class="caption-clock-meta">
+                    <span id="dashClockDate" class="clock-date"></span>
+                    <span class="caption-meta-dot" aria-hidden="true">·</span>
+                    <span id="dashClockWeekday" class="dash-widget-sub"></span>
+                  </div>
+                </div>
+
+                <span class="info-strip-divider" aria-hidden="true"></span>
+
+                <!-- 2. 天气 -->
+                <div class="info-strip-block widget-weather" aria-label="实时天气">
+                  <div class="caption-weather-content">
+                    <span id="dashWeatherIcon" class="weather-icon" aria-hidden="true">⛅</span>
+                    <div class="weather-info">
+                      <div class="weather-main-row">
+                        <span id="dashWeatherTemp" class="weather-temp">--°C</span>
+                        <span id="dashWeatherCondition" class="weather-cond">获取中...</span>
+                      </div>
+                      <div class="caption-weather-foot">
+                        <strong id="dashWeatherCity" class="caption-weather-city">北京</strong>
+                        <span id="dashWeatherMeta" class="weather-meta"></span>
+                        <div class="dash-widget-actions">
+                          <button type="button" id="dashWeatherEditBtn" class="dash-mini-btn">切换</button>
+                          <button type="button" id="dashWeatherRefreshBtn" class="dash-mini-btn" title="刷新天气" aria-label="刷新天气">↻</button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <form id="dashWeatherCityForm" class="weather-city-form caption-weather-popover" hidden>
+                    <div class="weather-popover-title">切换天气城市</div>
+                    <div class="weather-select-row">
+                      <select id="dashWeatherRegionSelect" class="compact-select" aria-label="选择省份或地区"></select>
+                      <select id="dashWeatherCitySelect" class="compact-select" aria-label="选择城市"></select>
+                    </div>
+                    <input
+                      type="text"
+                      id="dashWeatherCityInput"
+                      class="field-input weather-city-input"
+                      placeholder="请输入其他城市名（如：大理、苏州）"
+                      maxlength="30"
+                      hidden
+                    />
+                    <div class="weather-city-btns">
+                      <button type="button" id="dashWeatherCityCancel" class="btn btn-secondary btn-sm">取消</button>
+                      <button type="submit" class="btn btn-primary btn-sm">确定</button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右侧：第 1 行 目前配置的模型与余额 / 第 2 行 待审批与报错处理 -->
+          <div class="dashboard-widgets">
+            <!-- 第 1 行：目前配置的模型 + 用量剩余 -->
+            <div class="dash-widget widget-models">
+              <div class="dash-widget-head">
+                <span class="dash-widget-title">🤖 目前配置的模型</span>
+                <div class="dash-widget-actions">
+                  <button type="button" id="dashModelsRefreshBtn" class="dash-mini-btn" title="刷新接口余额">↻ 查余额</button>
+                  <button type="button" id="dashModelsConfigBtn" class="dash-mini-btn">配置</button>
+                </div>
+              </div>
+              <div id="dashModelsList" class="dash-models-list"></div>
+            </div>
+
+            <!-- 第 3 行：待审批与报错处理 -->
+            <div class="dash-widget widget-approvals">
+              <div class="dash-widget-head">
+                <span class="dash-widget-title">⚠ 待审批 / 报错处理</span>
+                <span id="dashApprovalCount" class="dash-approval-count zero">0</span>
+              </div>
+              <div id="dashApprovalList" class="dash-approval-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 【任务】卡片 ==================== -->
+      <section class="module-card" id="taskModuleCard" aria-label="任务卡片">
+        <div class="module-header">
+          <div class="module-title-group">
+            <span class="module-icon module-icon-task" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M9 11l3 3L22 4"></path>
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+              </svg>
+            </span>
+            <h2 class="module-title">任务</h2>
+          </div>
+
+          <div class="module-tools">
+            <button type="button" id="openTemplateManagerBtn" class="btn btn-secondary btn-sm task-template-manager-btn" aria-haspopup="dialog">模板管理</button>
+            <select id="categoryFilterSelect" class="compact-select category-filter-select" aria-label="按任务类别筛选">
+              <option value="">全部类别</option>
+            </select>
+            <div class="search-box">
+              <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input
+                type="text"
+                id="searchInput"
+                class="search-input"
+                placeholder="请输入关键词搜索任务..."
+                autocomplete="off"
+                aria-label="搜索任务"
+              />
+              <button type="button" id="searchClearBtn" class="search-clear" title="清空搜索" aria-label="清空搜索" hidden>&times;</button>
+            </div>
+            <button
+              type="button"
+              class="module-collapse-btn"
+              data-collapse-module="tasks"
+              aria-controls="taskModuleCard"
+              aria-expanded="true"
+              title="折叠任务板块"
+              aria-label="折叠或展开任务板块"
+            >
+              <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 任务区：左侧按状态切换，右侧显示该状态下的卡片 -->
+        <div class="task-layout">
+          <nav class="task-nav" id="taskNav" aria-label="按状态查看任务">
+            <button type="button" id="focusNewTaskBtn" class="task-nav-new" title="新建待做事项">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+              <span>新建事项</span>
+            </button>
+            <div class="task-nav-group">
+              <button type="button" class="task-nav-item" data-task-view="todo">
+                <span class="column-indicator indicator-todo"></span>
+                <span class="task-nav-label">待做事项</span>
+                <span class="task-nav-count">0</span>
+              </button>
+              <button type="button" class="task-nav-item" data-task-view="in_progress">
+                <span class="column-indicator indicator-progress"></span>
+                <span class="task-nav-label">进行中</span>
+                <span class="task-nav-count">0</span>
+              </button>
+              <button type="button" class="task-nav-item is-review" data-task-view="awaiting_review">
+                <span class="column-indicator indicator-review"></span>
+                <span class="task-nav-label">待验收</span>
+                <span class="task-nav-count">0</span>
+              </button>
+              <button type="button" class="task-nav-item" data-task-view="done">
+                <span class="column-indicator indicator-done"></span>
+                <span class="task-nav-label">已完成</span>
+                <span class="task-nav-count">0</span>
+              </button>
+              <button type="button" class="task-nav-item is-starred-view" data-task-view="starred">
+                <span class="column-indicator indicator-starred"><svg class="star-icon" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.83 5.73 6.32.92-4.57 4.46 1.08 6.3L12 17.24l-5.66 2.97 1.08-6.3L2.85 9.45l6.32-.92z"/></svg></span>
+                <span class="task-nav-label">已收藏</span>
+                <span class="task-nav-count">0</span>
+              </button>
+            </div>
+            <div class="task-nav-divider" aria-hidden="true"></div>
+            <div class="task-nav-group">
+              <button type="button" class="task-nav-item" data-task-view="archived">
+                <span class="column-indicator indicator-archived"></span>
+                <span class="task-nav-label">历史任务</span>
+                <span class="task-nav-count">0</span>
+              </button>
+              <button type="button" class="task-nav-item" data-task-view="deleted">
+                <span class="column-indicator indicator-deleted"></span>
+                <span class="task-nav-label">已删除</span>
+                <span class="task-nav-count">0</span>
+              </button>
+            </div>
+            <p class="task-nav-tip">把卡片拖到左侧某一项上即可移动</p>
+          </nav>
+
+          <div class="task-pane">
+            <!-- 第一栏：待做事项 -->
+            <section class="column" data-status="todo" aria-label="待做事项">
+              <div class="column-header">
+                <div class="column-title-group">
+                  <span class="column-indicator indicator-todo"></span>
+                  <h3 class="column-title">待做事项</h3>
+                  <span class="column-count" id="countTodo">0</span>
+                </div>
+              </div>
+
+              <div class="column-body" id="listTodo" data-dropzone="todo"></div>
+            </section>
+
+            <!-- 第二栏：进行中 -->
+            <section class="column" data-status="in_progress" aria-label="进行中的事项">
+              <div class="column-header">
+                <div class="column-title-group">
+                  <span class="column-indicator indicator-progress"></span>
+                  <h3 class="column-title">进行中</h3>
+                  <span class="column-count" id="countProgress">0</span>
+                </div>
+                <span class="column-hint">交付后提交验收</span>
+              </div>
+
+              <div class="column-body" id="listProgress" data-dropzone="in_progress"></div>
+            </section>
+
+            <section class="column" data-status="awaiting_review" aria-label="待验收事项">
+              <div class="column-header">
+                <div class="column-title-group">
+                  <span class="column-indicator indicator-review"></span>
+                  <h3 class="column-title">待验收</h3>
+                  <span class="column-count" id="countReview">0</span>
+                </div>
+              </div>
+              <div class="column-body" id="listReview" data-dropzone="awaiting_review"></div>
+            </section>
+
+            <section class="column column-done" data-status="done" aria-label="已完成事项">
+              <div class="column-header">
+                <div class="column-title-group">
+                  <span class="column-indicator indicator-done"></span>
+                  <h3 class="column-title">已完成</h3>
+                  <span class="column-count" id="countDone">0</span>
+                </div>
+                <div class="column-header-actions">
+                  <div class="column-filter-dropdown" id="doneFilterDropdown">
+                    <button
+                      type="button"
+                      id="doneFilterBtn"
+                      class="column-action-btn column-filter-btn"
+                      aria-haspopup="listbox"
+                      aria-expanded="false"
+                      aria-controls="doneFilterMenu"
+                      title="筛选已完成事项"
+                    >
+                      <svg class="column-filter-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                      </svg>
+                      <span id="doneFilterLabel">最近5条</span>
+                      <svg class="column-filter-caret" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                      </svg>
+                    </button>
+                    <div class="column-filter-menu" id="doneFilterMenu" role="listbox" aria-label="已完成筛选选项" hidden>
+                      <button type="button" class="column-filter-option active" role="option" aria-selected="true" data-done-filter="recent5">
+                        <span class="column-filter-option-main">
+                          <span class="column-filter-check" aria-hidden="true">✓</span>
+                          <span>最近5条</span>
+                        </span>
+                        <span class="column-filter-opt-count" id="doneFilterCountRecent5">0</span>
+                      </button>
+                      <button type="button" class="column-filter-option" role="option" aria-selected="false" data-done-filter="today">
+                        <span class="column-filter-option-main">
+                          <span class="column-filter-check" aria-hidden="true">✓</span>
+                          <span>今日</span>
+                        </span>
+                        <span class="column-filter-opt-count" id="doneFilterCountToday">0</span>
+                      </button>
+                      <button type="button" class="column-filter-option" role="option" aria-selected="false" data-done-filter="all">
+                        <span class="column-filter-option-main">
+                          <span class="column-filter-check" aria-hidden="true">✓</span>
+                          <span>全部</span>
+                        </span>
+                        <span class="column-filter-opt-count" id="doneFilterCountAll">0</span>
+                      </button>
+                    </div>
+                  </div>
+                  <button type="button" id="archiveAllDoneBtn" class="column-action-btn" title="将全部已完成事项归档至历史任务" hidden>
+                    全部归档
+                  </button>
+                  <button type="button" class="column-action-btn" data-task-space="done" aria-haspopup="dialog">占用空间</button>
+                </div>
+              </div>
+
+              <div class="column-body" id="listDone" data-dropzone="done"></div>
+            </section>
+
+            <!-- 已收藏：点过星标的任务，任务本身仍留在原来的分类里 -->
+            <section class="column column-starred" data-status="starred" aria-label="已收藏的任务">
+              <div class="column-header">
+                <div class="column-title-group">
+                  <span class="column-indicator indicator-starred"><svg class="star-icon" width="12" height="12" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8l2.83 5.73 6.32.92-4.57 4.46 1.08 6.3L12 17.24l-5.66 2.97 1.08-6.3L2.85 9.45l6.32-.92z"/></svg></span>
+                  <h3 class="column-title">已收藏</h3>
+                  <span class="column-count" id="countStarred">0</span>
+                </div>
+                <span class="column-hint">任务仍留在原来的分类里，取消星标即移出</span>
+              </div>
+              <div class="column-body" id="listStarred" data-dropzone="starred"></div>
+            </section>
+
+            <!-- 历史任务（归档区） -->
+            <section class="column column-history" id="historyTaskCard" data-status="archived" aria-label="历史任务">
+              <div class="column-header">
+                <div class="column-title-group">
+                  <span class="column-indicator indicator-archived"></span>
+                  <h3 class="column-title">历史任务</h3>
+                  <span class="column-subtag">归档</span>
+                  <span class="column-count" id="countArchived">0</span>
+                </div>
+                <div class="column-header-actions deleted-header-actions">
+                  <button type="button" id="clearArchivedOutputsBtn" class="column-action-btn clear-deleted-outputs-btn">一键清空任务产出</button>
+                  <button type="button" class="column-action-btn" data-task-space="archived" aria-haspopup="dialog">占用空间</button>
+                </div>
+              </div>
+              <p class="column-hint column-rule-hint" id="archivedRuleHint">已完成超过 3 天自动归档至此</p>
+              <div class="archived-card-layout">
+                <nav id="archivedTimeNav" class="archived-time-nav" aria-label="历史任务时间筛选">
+                  <button type="button" class="archived-time-btn is-top active" data-time-range="all">
+                    <span>全部</span>
+                    <span class="archived-time-count" id="archivedCountAll">0</span>
+                  </button>
+                  <div class="archived-time-divider" aria-hidden="true"></div>
+                  <div class="archived-time-sublist">
+                    <button type="button" class="archived-time-btn" data-time-range="today">
+                      <span>今日</span>
+                      <span class="archived-time-count" id="archivedCountToday">0</span>
+                    </button>
+                    <button type="button" class="archived-time-btn" data-time-range="week">
+                      <span>本周</span>
+                      <span class="archived-time-count" id="archivedCountWeek">0</span>
+                    </button>
+                    <button type="button" class="archived-time-btn" data-time-range="month">
+                      <span>本月</span>
+                      <span class="archived-time-count" id="archivedCountMonth">0</span>
+                    </button>
+                    <button type="button" class="archived-time-btn is-date-picker" id="archivedDateFilterBtn" data-time-range="custom">
+                      <span>📅 时间筛选</span>
+                    </button>
+                  </div>
+                </nav>
+                <div class="archived-main-pane">
+                  <div id="archivedDateBanner" class="archived-date-banner" hidden>
+                    <span id="archivedDateBannerText" class="archived-date-banner-text"></span>
+                    <div class="archived-date-banner-actions">
+                      <button type="button" id="archivedChangeDateBtn" class="text-btn">换一天</button>
+                      <button type="button" id="archivedClearDateBtn" class="text-btn">返回全部</button>
+                    </div>
+                  </div>
+                  <div class="column-body column-body-compact" id="listArchived" data-dropzone="archived"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- 已删除（表盘保留天数可在设置里调，不删库；支持二级确认彻底删除） -->
+            <section class="column column-deleted" id="deletedTaskCard" data-status="deleted" aria-label="已删除任务">
+              <div class="column-header">
+                <div class="column-title-group">
+                  <span class="column-indicator indicator-deleted"></span>
+                  <h3 class="column-title">已删除</h3>
+                  <span class="column-count" id="countDeleted">0</span>
+                </div>
+                <div class="column-header-actions deleted-header-actions">
+                  <button type="button" id="clearDeletedOutputsBtn" class="column-action-btn clear-deleted-outputs-btn">一键清空任务产出</button>
+                  <button type="button" class="column-action-btn" data-task-space="deleted" aria-haspopup="dialog">占用空间</button>
+                </div>
+              </div>
+              <p class="column-hint column-rule-hint" id="deletedRuleHint">保留 30 天后从表盘隐藏（保留数据库）</p>
+              <p id="deletedDbNotice" class="deleted-db-notice" hidden></p>
+              <div class="archived-card-layout">
+                <nav id="deletedTimeNav" class="archived-time-nav" aria-label="已删除任务时间筛选">
+                  <button type="button" class="archived-time-btn is-top active" data-time-range="all">
+                    <span>全部</span>
+                    <span class="archived-time-count" id="deletedCountAll">0</span>
+                  </button>
+                  <div class="archived-time-divider" aria-hidden="true"></div>
+                  <div class="archived-time-sublist">
+                    <button type="button" class="archived-time-btn" data-time-range="today">
+                      <span>今日</span>
+                      <span class="archived-time-count" id="deletedCountToday">0</span>
+                    </button>
+                    <button type="button" class="archived-time-btn" data-time-range="week">
+                      <span>本周</span>
+                      <span class="archived-time-count" id="deletedCountWeek">0</span>
+                    </button>
+                    <button type="button" class="archived-time-btn" data-time-range="month">
+                      <span>本月</span>
+                      <span class="archived-time-count" id="deletedCountMonth">0</span>
+                    </button>
+                    <button type="button" class="archived-time-btn is-date-picker" data-time-range="custom">
+                      <span>📅 时间筛选</span>
+                    </button>
+                  </div>
+                </nav>
+                <div class="archived-main-pane">
+                  <div id="deletedDateBanner" class="archived-date-banner" hidden>
+                    <span id="deletedDateBannerText" class="archived-date-banner-text"></span>
+                    <div class="archived-date-banner-actions">
+                      <button type="button" id="deletedChangeDateBtn" class="text-btn">换一天</button>
+                      <button type="button" id="deletedClearDateBtn" class="text-btn">返回全部</button>
+                    </div>
+                  </div>
+                  <div class="column-body column-body-compact" id="listDeleted" data-dropzone="deleted"></div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 【人员】卡片 ==================== -->
+      <section class="module-card" id="memberModuleCard" aria-label="人员卡片">
+        <div class="module-header">
+          <div class="module-title-group">
+            <span class="module-icon module-icon-member" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="9" cy="7" r="4"></circle>
+                <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+              </svg>
+            </span>
+            <h2 class="module-title">人员</h2>
+            <div class="stats-pill" aria-label="人员统计">
+              <span class="stat-item">AI 员工 <strong id="statAiMembers">0</strong></span>
+              <span class="stat-sep">·</span>
+              <span class="stat-item">人类成员 <strong id="statHumanMembers">0</strong></span>
+            </div>
+          </div>
+
+          <div class="module-tools">
+            <button type="button" id="openCreateMemberBtn" class="btn btn-primary btn-sm">
+              + 新建人员档案
+            </button>
+            <button
+              type="button"
+              class="module-collapse-btn"
+              data-collapse-module="members"
+              aria-controls="memberModuleCard"
+              aria-expanded="true"
+              title="折叠人员板块"
+              aria-label="折叠或展开人员板块"
+            >
+              <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 人员区：左侧分类（全部人员 / 自建分类 / 未分组），右侧显示该分类的人员卡片 -->
+        <div class="task-layout member-layout">
+          <nav class="task-nav member-nav" id="memberNav" aria-label="按分类查看人员"></nav>
+          <div class="member-pane">
+            <div class="member-pane-header">
+              <h3 class="column-title" id="memberPaneTitle">全部人员</h3>
+              <span class="column-count" id="memberPaneCount">0</span>
+            </div>
+            <div id="memberGrid" class="member-board"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 【产出资源库】卡片（位于「项目库」页签下，紧凑小卡片网格，点击直接打开对应文件夹） ==================== -->
+      <section class="module-card project-library" id="projectModuleCard" aria-labelledby="projectLibraryTitle" hidden>
+        <div id="projectListView">
+          <div class="module-header project-library-header">
+            <div class="module-title-group">
+              <span class="module-icon module-icon-project" aria-hidden="true">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+                </svg>
+              </span>
+              <h2 class="module-title" id="projectLibraryTitle">产出资源库</h2>
+              <div class="stats-pill" aria-label="项目统计">
+                <span class="stat-item">共 <strong id="projectCountStat">0</strong> 个项目</span>
+              </div>
+            </div>
+            <div class="module-tools project-library-actions">
+              <button type="button" class="btn btn-secondary btn-sm" id="projectListRefreshBtn">🔄 刷新</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-project-setup="open">📂 打开已有文件夹</button>
+              <button type="button" class="btn btn-primary btn-sm" data-project-setup="create">+ 新建项目</button>
+            </div>
+          </div>
+
+          <div class="project-library-body project-cards-container">
+            <div id="projectEmpty" class="project-library-empty">
+              <p class="project-empty-title">还没有关联的项目文件夹</p>
+              <p class="helper-text">新建项目文件夹或直接关联已有目录，归档时只把交付文件按日期复制到文件夹中，不生成任何额外记录或配置文件。</p>
+              <div class="project-library-actions project-empty-actions">
+                <button type="button" class="btn btn-secondary" data-project-setup="open">📂 打开已有文件夹</button>
+                <button type="button" class="btn btn-primary" data-project-setup="create">+ 新建项目</button>
+              </div>
+            </div>
+            <div id="projectCardsGrid" class="project-cards-grid" role="list" aria-label="项目列表" hidden></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 【提示词库】卡片（位于项目库下方，固定保存 .txt 提示词供任务绑定） ==================== -->
+      <section class="module-card prompt-library" id="promptLibraryCard" aria-labelledby="promptLibraryTitle" hidden>
+        <div class="module-header prompt-library-header">
+          <div class="module-title-group">
+            <span class="module-icon module-icon-prompt" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="8" y1="13" x2="16" y2="13"></line>
+                <line x1="8" y1="17" x2="13" y2="17"></line>
+              </svg>
+            </span>
+            <h2 class="module-title" id="promptLibraryTitle">提示词库</h2>
+            <div class="stats-pill" aria-label="提示词统计">
+              <span class="stat-item">共 <strong id="promptCountStat">0</strong> 个 .txt 提示词</span>
+            </div>
+          </div>
+          <div class="module-tools prompt-library-actions">
+            <input
+              type="search"
+              id="promptSearchInput"
+              class="field-input prompt-search-input"
+              placeholder="搜索提示词名称或内容…"
+              aria-label="搜索提示词"
+            />
+            <button type="button" class="btn btn-secondary btn-sm" id="promptListRefreshBtn">🔄 刷新</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="promptOpenFolderBtn">📂 打开文件夹</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="promptCreateFolderBtn">📁 新建文件夹</button>
+            <button type="button" class="btn btn-primary btn-sm" id="promptCreateBtn">+ 新建 .txt 提示词</button>
+          </div>
+        </div>
+
+        <div class="prompt-library-body">
+          <div id="promptBreadcrumbBar" class="prompt-breadcrumb-bar" hidden></div>
+          <div id="promptEmpty" class="project-library-empty">
+            <p class="project-empty-title">提示词库还没有保存的 .txt 提示词</p>
+            <p class="helper-text">点击右侧「+ 新建 .txt 提示词」即可固定保存常用提示词；在任务「事项正文」下方选择【固定模板】即可一键绑定，修改 .txt 源文件后绑定的任务执行时会自动读取最新内容。</p>
+            <div class="project-library-actions project-empty-actions">
+              <button type="button" class="btn btn-primary" id="promptEmptyCreateBtn">+ 新建 .txt 提示词</button>
+            </div>
+          </div>
+          <div id="promptCardsGrid" class="prompt-cards-grid" role="list" aria-label="提示词列表" hidden></div>
+        </div>
+      </section>
+
+      <!-- ==================== 【小工具】卡片（左侧短列表选择：数据表盘 / 简单备忘录；右侧内容区） ==================== -->
+      <section class="module-card utilities-module-card" id="utilitiesModuleCard" aria-label="小工具" hidden>
+        <div class="module-header">
+          <div class="module-title-group">
+            <span class="module-icon module-icon-utilities" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+                <path d="M17.5 14v7"></path>
+                <path d="M14 17.5h7"></path>
+              </svg>
+            </span>
+            <h2 class="module-title">小工具</h2>
+          </div>
+        </div>
+
+        <div class="utilities-layout">
+          <nav class="task-nav utilities-nav" id="utilitiesNav" aria-label="小工具选择">
+            <div class="task-nav-group">
+              <button type="button" class="task-nav-item active" data-utility-view="market" aria-current="true">
+                <span class="utilities-nav-icon is-market" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                  </svg>
+                </span>
+                <span class="task-nav-label">数据表盘</span>
+              </button>
+              <button type="button" class="task-nav-item" data-utility-view="memo" aria-current="false">
+                <span class="utilities-nav-icon is-memo" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                    <polyline points="14 3 14 9 20 9"></polyline>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="13" y2="17"></line>
+                  </svg>
+                </span>
+                <span class="task-nav-label">简单备忘录</span>
+                <span class="task-nav-count" id="utilitiesNavMemoCount">0</span>
+              </button>
+            </div>
+          </nav>
+
+          <div class="utilities-pane">
+            <!-- 小工具 1：【数据表盘】（汇率 / 美联储利率 / 黄金 / Nasdaq 七姐妹，每块可折叠） -->
+            <section class="utilities-panel utilities-panel-market is-active" id="marketModuleCard" data-utility-section="market" aria-label="数据表盘">
+              <div class="utilities-panel-head">
+                <div class="module-title-group">
+                  <span class="module-icon module-icon-market" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="18" y1="20" x2="18" y2="10"></line>
+                      <line x1="12" y1="20" x2="12" y2="4"></line>
+                      <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                  </span>
+                  <h3 class="utilities-panel-title">数据表盘</h3>
+                  <div class="stats-pill" aria-label="行情刷新状态">
+                    <span class="stat-item">每 5 分钟自动更新</span>
+                    <span class="stat-sep">·</span>
+                    <span class="stat-item">上次更新 <strong id="marketUpdatedText">待加载</strong></span>
+                    <span class="stat-sep" id="marketCountdownSep" hidden>·</span>
+                    <span class="stat-item" id="marketCountdownText" hidden></span>
+                  </div>
+                </div>
+
+                <div class="module-tools">
+                  <button type="button" id="marketRefreshBtn" class="btn btn-secondary btn-sm">
+                    🔄 立即刷新
+                  </button>
+                </div>
+              </div>
+
+              <div id="marketOfflineBanner" class="market-banner-warn" hidden>
+                当前未连接到本地后端服务（server.py），无法后台自动抓取最新行情。请双击 start.bat 启动服务后刷新页面。
+              </div>
+
+              <div class="market-dashboard-grid">
+                <!-- 板块 1：实时汇率（中日 / 中美 / 美日，支持一键互换方向） -->
+                <section class="market-panel market-panel-fx" data-market-block="fx" aria-label="实时汇率">
+                  <div class="market-panel-head">
+                    <div class="market-panel-title-wrap">
+                      <h3 class="market-panel-title">💱 实时汇率（中日 · 中美 · 美日）</h3>
+                      <span id="marketFxMeta" class="market-panel-meta">等待数据加载…</span>
+                    </div>
+                    <div class="market-panel-actions">
+                      <button type="button" id="marketFxSwapAllBtn" class="btn btn-secondary btn-sm" title="一键翻转全部三组汇率方向">
+                        ⇄ 全部互换
+                      </button>
+                      <button type="button" class="module-collapse-btn market-collapse-btn" data-market-collapse="fx" aria-expanded="true" title="折叠或展开汇率" aria-label="折叠或展开汇率">
+                        <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="marketFxError" class="market-panel-error" hidden></div>
+                  <div id="marketFxGrid" class="market-fx-grid"></div>
+                </section>
+
+                <!-- 第 2 行两列：美联储今日十年期国债基准利率 + 美联储联邦基金利率 -->
+                <div class="market-rates-grid">
+                  <!-- 板块 2：美联储今日十年期国债基准利率 -->
+                  <section class="market-panel market-panel-us10y" data-market-block="rates" aria-label="美联储今日十年期国债基准利率">
+                    <div class="market-panel-head">
+                      <div class="market-panel-title-wrap">
+                        <h3 class="market-panel-title">🏛 美联储今日十年期国债基准利率</h3>
+                        <span id="marketUs10yMeta" class="market-panel-meta">等待数据加载…</span>
+                      </div>
+                      <div class="market-panel-actions">
+                        <span id="marketUs10yBadge" class="market-tag-pill" hidden></span>
+                        <button type="button" class="module-collapse-btn market-collapse-btn" data-market-collapse="rates" aria-expanded="true" title="折叠或展开美联储利率" aria-label="折叠或展开美联储利率">
+                          <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="marketUs10yError" class="market-panel-error" hidden></div>
+                    <div id="marketUs10yContent" class="market-us10y-body">
+                      <div class="market-hero-row">
+                        <span id="marketUs10yValue" class="market-hero-num">--%</span>
+                        <span id="marketUs10yChange" class="market-delta-pill" hidden></span>
+                      </div>
+                      <p id="marketUs10ySub" class="market-hero-sub">美国 10 年期国债收益率（US 10Y Treasury Yield）</p>
+                      <dl id="marketUs10yDetails" class="market-kv-grid"></dl>
+                    </div>
+                  </section>
+
+                  <!-- 板块 3：美联储联邦基金利率 -->
+                  <section class="market-panel market-panel-fedfunds" data-market-block="rates" aria-label="美联储联邦基金利率">
+                    <div class="market-panel-head">
+                      <div class="market-panel-title-wrap">
+                        <h3 class="market-panel-title">🏦 美联储联邦基金利率</h3>
+                        <span id="marketFedFundsMeta" class="market-panel-meta">等待数据加载…</span>
+                      </div>
+                      <div class="market-panel-actions">
+                        <span id="marketFedFundsBadge" class="market-tag-pill" hidden></span>
+                        <button type="button" class="module-collapse-btn market-collapse-btn" data-market-collapse="rates" aria-expanded="true" title="折叠或展开美联储利率" aria-label="折叠或展开美联储利率">
+                          <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path></svg>
+                        </button>
+                      </div>
+                    </div>
+                    <div id="marketFedFundsError" class="market-panel-error" hidden></div>
+                    <div id="marketFedFundsContent" class="market-us10y-body">
+                      <div class="market-hero-row">
+                        <span id="marketFedFundsValue" class="market-hero-num market-hero-num-range">--%</span>
+                        <span id="marketFedFundsChange" class="market-delta-pill" hidden></span>
+                      </div>
+                      <p id="marketFedFundsSub" class="market-hero-sub">联邦基金目标利率区间与有效利率（EFFR）</p>
+                      <dl id="marketFedFundsDetails" class="market-kv-grid"></dl>
+                    </div>
+                  </section>
+                </div>
+
+                <!-- 第 3 行独立整行：今日黄金价格（美元价格、RMB 价格） -->
+                <section class="market-panel market-panel-gold" data-market-block="gold" aria-label="今日黄金价格">
+                  <div class="market-panel-head">
+                    <div class="market-panel-title-wrap">
+                      <h3 class="market-panel-title">🪙 今日黄金价格</h3>
+                      <span id="marketGoldMeta" class="market-panel-meta">等待数据加载…</span>
+                    </div>
+                    <div class="market-panel-actions">
+                      <span id="marketGoldBadge" class="market-tag-pill is-gold" hidden></span>
+                      <button type="button" class="module-collapse-btn market-collapse-btn" data-market-collapse="gold" aria-expanded="true" title="折叠或展开黄金" aria-label="折叠或展开黄金">
+                        <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="marketGoldError" class="market-panel-error" hidden></div>
+                  <div id="marketGoldContent" class="market-gold-body">
+                    <div class="market-gold-split">
+                      <div class="market-gold-card is-usd">
+                        <div class="market-gold-label-row">
+                          <span class="market-gold-label">美元价格</span>
+                          <span class="market-gold-unit">USD / 盎司</span>
+                        </div>
+                        <div class="market-gold-price-row">
+                          <strong id="marketGoldUsdValue" class="market-gold-num">--</strong>
+                          <span id="marketGoldUsdChange" class="market-delta-pill" hidden></span>
+                        </div>
+                        <p id="marketGoldUsdSub" class="market-gold-sub">国际现货 / COMEX 黄金基准</p>
+                      </div>
+
+                      <div class="market-gold-card is-cny">
+                        <div class="market-gold-label-row">
+                          <span class="market-gold-label">人民币价格</span>
+                          <span class="market-gold-unit">CNY / 克</span>
+                        </div>
+                        <div class="market-gold-price-row">
+                          <strong id="marketGoldCnyValue" class="market-gold-num">--</strong>
+                        </div>
+                        <p id="marketGoldCnySub" class="market-gold-sub">按 1 金衡盎司 = 31.1035 克实时折算</p>
+                      </div>
+                    </div>
+                    <div id="marketGoldFoot" class="market-gold-foot"></div>
+                  </div>
+                </section>
+
+                <!-- 第 4 行：Nasdaq 科技七姐妹（最近 1 天 / 7 天 / 30 天切换） -->
+                <section class="market-panel market-panel-nasdaq" data-market-block="nasdaq" aria-label="Nasdaq 科技七姐妹">
+                  <div class="market-panel-head">
+                    <div class="market-panel-title-wrap">
+                      <h3 class="market-panel-title">📈 Nasdaq 科技七姐妹</h3>
+                      <span id="marketNasdaqMeta" class="market-panel-meta">等待数据加载…</span>
+                    </div>
+                    <div class="market-panel-actions">
+                      <span id="marketNasdaqBadge" class="market-tag-pill" hidden></span>
+                      <div id="marketNasdaqRangePicker" class="segmented-picker" role="radiogroup" aria-label="涨跌区间">
+                        <button type="button" class="seg-btn active" data-nasdaq-range="1d">1 天</button>
+                        <button type="button" class="seg-btn" data-nasdaq-range="7d">7 天</button>
+                        <button type="button" class="seg-btn" data-nasdaq-range="30d">30 天</button>
+                      </div>
+                      <button type="button" class="module-collapse-btn market-collapse-btn" data-market-collapse="nasdaq" aria-expanded="true" title="折叠或展开Nasdaq 科技七姐妹" aria-label="折叠或展开Nasdaq 科技七姐妹">
+                        <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="marketNasdaqError" class="market-panel-error" hidden></div>
+                  <div id="marketNasdaqList" class="market-stock-list" role="table" aria-label="科技七姐妹股价"></div>
+                  <p id="marketNasdaqFoot" class="market-stock-foot"></p>
+                </section>
+              </div>
+            </section>
+
+            <!-- 小工具 2：【简单备忘录】（左侧列表：新建 / 删除 / 拖拽换序；右侧纯文本输入） -->
+            <section class="utilities-panel utilities-panel-memo" id="memoModuleCard" data-utility-section="memo" aria-label="简单备忘录" hidden>
+              <div class="utilities-panel-head">
+                <div class="module-title-group">
+                  <span class="module-icon module-icon-memo" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"></path>
+                      <polyline points="14 3 14 9 20 9"></polyline>
+                      <line x1="8" y1="13" x2="16" y2="13"></line>
+                      <line x1="8" y1="17" x2="13" y2="17"></line>
+                    </svg>
+                  </span>
+                  <h3 class="utilities-panel-title">简单备忘录</h3>
+                  <div class="stats-pill"><span class="stat-item" id="memoCountText">0 条</span></div>
+                </div>
+              </div>
+              <div class="memo-layout">
+                <aside class="memo-sidebar" aria-label="备忘录列表">
+                  <button type="button" id="memoCreateBtn" class="btn btn-primary btn-sm memo-create-btn">＋ 新建备忘录</button>
+                  <p class="helper-text memo-sidebar-tip">拖动可以调整顺序</p>
+                  <ul id="memoList" class="memo-list"></ul>
+                </aside>
+                <div class="memo-editor">
+                  <div class="memo-editor-head">
+                    <span id="memoEditorTitle" class="memo-editor-title"></span>
+                    <span id="memoEditorMeta" class="memo-editor-meta"></span>
+                  </div>
+                  <textarea id="memoTextarea" class="memo-textarea" placeholder="在这里输入……第一行会作为左侧列表的标题" spellcheck="false" aria-label="备忘录内容"></textarea>
+                  <div id="memoEmpty" class="memo-empty" hidden>还没有备忘录，点左侧「＋ 新建备忘录」开始记录。</div>
+                </div>
+              </div>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== 【设置管理】卡片 ==================== -->
+      <section class="module-card" id="settingsModuleCard" aria-label="设置管理卡片">
+        <div class="module-header">
+          <div class="module-title-group">
+            <span class="module-icon module-icon-settings" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </span>
+            <h2 class="module-title">设置管理</h2>
+          </div>
+
+          <div class="module-tools">
+            <button type="button" id="settingsOpenGeminiBtn" class="btn btn-secondary btn-sm">
+              配置模型
+            </button>
+            <button
+              type="button"
+              class="module-collapse-btn"
+              data-collapse-module="settings"
+              aria-controls="settingsModuleCard"
+              aria-expanded="true"
+              title="折叠设置管理板块"
+              aria-label="折叠或展开设置管理板块"
+            >
+              <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
+                <path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- 设置区：左侧分类导航，右侧显示选中的那一类 -->
+        <div class="settings-layout">
+          <nav class="task-nav settings-nav" id="settingsNav" aria-label="设置分类">
+            <div class="task-nav-group">
+              <button type="button" class="task-nav-item" data-settings-view="categories">
+                <span class="task-nav-label">任务类别</span>
+                <span class="task-nav-count" id="settingsNavCountCategories">0</span>
+              </button>
+              <button type="button" class="task-nav-item" data-settings-view="models">
+                <span class="task-nav-label">模型</span>
+                <span class="task-nav-count" id="settingsNavCountModels">0</span>
+              </button>
+              <button type="button" class="task-nav-item" data-settings-view="tools">
+                <span class="task-nav-label">工具设置</span>
+                <span class="task-nav-count" id="statCallableTools">0</span>
+              </button>
+              <button type="button" class="task-nav-item" data-settings-view="rules">
+                <span class="task-nav-label">任务规则</span>
+              </button>
+            </div>
+            <div class="task-nav-divider" aria-hidden="true"></div>
+            <div class="task-nav-group">
+              <button type="button" class="task-nav-item" data-settings-view="display">
+                <span class="task-nav-label">显示与提醒</span>
+              </button>
+              <button type="button" class="task-nav-item" data-settings-view="fonts">
+                <span class="task-nav-label">字号</span>
+              </button>
+              <button type="button" class="task-nav-item" data-settings-view="data">
+                <span class="task-nav-label">数据与备份</span>
+              </button>
+            </div>
+          </nav>
+
+          <div class="settings-pane">
+            <!-- 任务类别管理区块 -->
+            <div class="settings-panel" data-settings-section="categories">
+              <div class="settings-panel-head">
+                <div>
+                  <h3 class="settings-panel-title">任务类别管理</h3>
+                  <p class="settings-panel-desc">在这里新建或管理【任务类别】，新建和编辑任务时可直接下拉选择。</p>
+                </div>
+              </div>
+
+              <form id="createCategoryForm" class="category-create-form" autocomplete="off" novalidate>
+                <div class="category-create-row">
+                  <input
+                    type="text"
+                    id="newCategoryName"
+                    class="field-input category-name-input"
+                    placeholder="请输入任务类别名称（如：产品规划、运营推广）"
+                    maxlength="30"
+                    aria-label="新建任务类别名称"
+                  />
+                  <div id="categoryColorPicker" class="color-swatch-picker" role="radiogroup" aria-label="类别色标"></div>
+                  <button type="submit" class="btn btn-primary btn-sm">+ 新建类别</button>
+                </div>
+                <p id="newCategoryError" class="form-error" hidden></p>
+              </form>
+
+              <div id="categoryList" class="category-list"></div>
+            </div>
+
+            <!-- Gemini 可用模型池概览 -->
+            <div class="settings-panel settings-panel-compact" data-settings-section="models">
+              <div class="settings-panel-head">
+                <div>
+                  <h3 class="settings-panel-title">工作台可用模型池</h3>
+                  <p id="settingsGeminiSummary" class="settings-panel-desc"></p>
+                </div>
+              </div>
+              <div id="settingsTierList" class="settings-tier-grid"></div>
+            </div>
+
+            <!-- 工具设置：AI 员工执行任务时可以调用的工具（原顶栏「调用工具」） -->
+            <div class="settings-panel" data-settings-section="tools">
+              <div class="settings-panel-head">
+                <div>
+                  <h3 class="settings-panel-title">工具设置</h3>
+                  <p class="settings-panel-desc">AI 员工执行任务时可以调用的工具。列表来源：<span id="toolsSyncStatus">内置清单</span></p>
+                </div>
+                <div class="settings-panel-actions">
+                  <div class="filter-pills" id="toolsFilterPills" role="tablist" aria-label="工具范围筛选">
+                    <button type="button" class="filter-pill active" data-tool-filter="all">全部</button>
+                    <button type="button" class="filter-pill" data-tool-filter="general">全员可用</button>
+                    <button type="button" class="filter-pill" data-tool-filter="manager">主管专属</button>
+                  </div>
+                  <button type="button" id="toolsRefreshBtn" class="btn btn-secondary btn-sm">🔄 刷新列表</button>
+                  <button type="button" id="environmentOpenBtn" class="btn btn-secondary btn-sm" aria-haspopup="dialog">环境检测</button>
+                </div>
+              </div>
+              <div id="toolsCatalogList" class="tools-catalog-list" role="list"></div>
+            </div>
+
+            <!-- 任务规则：自动归档与已删除保留天数 -->
+            <div class="settings-panel" data-settings-section="rules">
+              <div class="settings-panel-head">
+                <div>
+                  <h3 class="settings-panel-title">任务规则</h3>
+                  <p class="settings-panel-desc">调整已完成的任务多久自动归档，已删除的任务在表盘上留多久。</p>
+                </div>
+              </div>
+              <div class="settings-field-list">
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefAutoArchiveDays">已完成任务自动归档</label>
+                    <p class="settings-field-hint">「已完成」里的任务超过这个时间，自动移到「历史任务」。</p>
+                  </div>
+                  <select id="prefAutoArchiveDays" class="compact-select settings-pref-select" data-pref="autoArchiveDays"></select>
+                </div>
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefDeletedRetentionDays">已删除任务在表盘保留</label>
+                    <p class="settings-field-hint">到期后只是不在「已删除」里显示，数据仍保存在本地数据库。</p>
+                  </div>
+                  <select id="prefDeletedRetentionDays" class="compact-select settings-pref-select" data-pref="deletedRetentionDays"></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 显示与提醒 -->
+            <div class="settings-panel" data-settings-section="display">
+              <div class="settings-panel-head">
+                <div>
+                  <h3 class="settings-panel-title">显示与提醒</h3>
+                  <p class="settings-panel-desc">调整界面主题、屏幕下方提示停留的时间，以及任务完成时的提示音。</p>
+                </div>
+              </div>
+              <div class="settings-field-list">
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefTheme">主题</label>
+                    <p class="settings-field-hint">也可以点顶栏右侧的按钮切换。</p>
+                  </div>
+                  <select id="prefTheme" class="compact-select settings-pref-select">
+                    <option value="light">浅色</option>
+                    <option value="dark">深色</option>
+                  </select>
+                </div>
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefToastSeconds">普通提示显示</label>
+                    <p class="settings-field-hint">例如「任务已移动到…」这类提示。</p>
+                  </div>
+                  <select id="prefToastSeconds" class="compact-select settings-pref-select" data-pref="toastSeconds"></select>
+                </div>
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefToastUndoSeconds">带「撤销」的提示显示</label>
+                    <p class="settings-field-hint">提示消失后就不能再点「撤销」，时间长一些更来得及。</p>
+                  </div>
+                  <select id="prefToastUndoSeconds" class="compact-select settings-pref-select" data-pref="toastUndoSeconds"></select>
+                </div>
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefCompletionSound">任务完成提示音</label>
+                    <p class="settings-field-hint">任务组完成一步时轻响一声，任务全部完成、进入「待验收」时响两声。关闭后只弹通知、不出声。</p>
+                  </div>
+                  <select id="prefCompletionSound" class="compact-select settings-pref-select" data-pref="completionSound"></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 字号：按区域分别调整 -->
+            <div class="settings-panel" data-settings-section="fonts">
+              <div class="settings-panel-head">
+                <div>
+                  <h3 class="settings-panel-title">字号</h3>
+                  <p class="settings-panel-desc">分别调整不同区域的文字大小，间距会跟着文字一起放大缩小，排版不会乱。</p>
+                </div>
+                <div class="settings-panel-actions">
+                  <button type="button" id="fontScaleResetBtn" class="btn btn-secondary btn-sm">恢复默认字号</button>
+                </div>
+              </div>
+              <div class="settings-field-list">
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefFontScaleCards">任务卡片</label>
+                    <p class="settings-field-hint">任务区里的每一张任务卡片。</p>
+                  </div>
+                  <select id="prefFontScaleCards" class="compact-select settings-pref-select" data-pref="fontScaleCards"></select>
+                </div>
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefFontScaleModal">弹窗</label>
+                    <p class="settings-field-hint">任务详情、新建任务、员工档案等弹出窗口。</p>
+                  </div>
+                  <select id="prefFontScaleModal" class="compact-select settings-pref-select" data-pref="fontScaleModal"></select>
+                </div>
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefFontScaleLog">执行记录与交付内容</label>
+                    <p class="settings-field-hint">任务详情里的「历程」、执行日志和 AI 产出正文。</p>
+                  </div>
+                  <select id="prefFontScaleLog" class="compact-select settings-pref-select" data-pref="fontScaleLog"></select>
+                </div>
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="prefFontScaleMembers">人员卡片</label>
+                    <p class="settings-field-hint">人员区的员工卡片，包括「模型」「执行」「发任务」「审批」等标签。</p>
+                  </div>
+                  <select id="prefFontScaleMembers" class="compact-select settings-pref-select" data-pref="fontScaleMembers"></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- 数据与备份 -->
+            <div class="settings-panel" data-settings-section="data">
+              <div class="settings-panel-head">
+                <div>
+                  <h3 class="settings-panel-title">数据与备份</h3>
+                  <p class="settings-panel-desc">数据只保存在这台电脑上。本地服务每天自动备份一次，保留最近 7 份；也可以随时手动备份。</p>
+                </div>
+                <div class="settings-panel-actions">
+                  <button type="button" id="dataOpenBackupsBtn" class="btn btn-secondary btn-sm">打开备份文件夹</button>
+                  <button type="button" id="dataExportBtn" class="btn btn-secondary btn-sm">导出任务清单</button>
+                  <button type="button" id="dataBackupBtn" class="btn btn-primary btn-sm">立即备份</button>
+                </div>
+              </div>
+              <dl id="dataInfoGrid" class="data-info-grid">
+                <div class="data-info-item"><dt>数据文件</dt><dd id="dataInfoDb">读取中…</dd></div>
+                <div class="data-info-item"><dt>交付文件</dt><dd id="dataInfoWorkspaces">读取中…</dd></div>
+                <div class="data-info-item"><dt>最近备份</dt><dd id="dataInfoLastBackup">读取中…</dd></div>
+              </dl>
+              <p class="helper-text">备份包含任务、人员、类别、模板和各项设置（含模型接口密钥，请勿发给别人）；不包含员工工作目录里的交付文件。「导出任务清单」生成可用 Excel 打开的表格，不含密钥。</p>
+              <div id="backupList" class="backup-list" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ==================== 弹窗 0A：选择新建方式（手动新建 / 从模板新建） ==================== -->
+  <div id="createEntryModalBackdrop" class="modal-backdrop" hidden>
+    <div id="createEntryModal" class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="createEntryHeading">
+      <div class="modal-header">
+        <h3 id="createEntryHeading" class="modal-title-text">新建待做事项</h3>
+        <button type="button" id="createEntryCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section create-entry-section">
+        <p class="helper-text">请选择创建方式：</p>
+        <div class="create-entry-grid">
+          <button type="button" id="chooseManualCreateBtn" class="create-entry-card is-manual">
+            <div class="create-entry-top">
+              <span class="create-entry-icon" aria-hidden="true">✏️</span>
+              <span class="create-entry-badge">空白表单</span>
+            </div>
+            <h4 class="create-entry-title">手动新建</h4>
+            <p class="create-entry-desc">填写标题、正文、指派人员与定时规则</p>
+          </button>
+
+          <button type="button" id="chooseTemplateCreateBtn" class="create-entry-card is-template">
+            <div class="create-entry-top">
+              <span class="create-entry-icon" aria-hidden="true">📋</span>
+              <span id="entryTemplateCountBadge" class="create-entry-badge is-count">0 个模板</span>
+            </div>
+            <h4 class="create-entry-title">从模板新建</h4>
+            <p class="create-entry-desc">挑选已保存的任务模板，一键复用标题、要求、指派员工与定时设定</p>
+          </button>
+
+          <button type="button" id="chooseGroupCreateBtn" class="create-entry-card is-group">
+            <div class="create-entry-top">
+              <span class="create-entry-icon" aria-hidden="true">🗂️</span>
+              <span class="create-entry-badge">多步骤</span>
+            </div>
+            <h4 class="create-entry-title">新建任务组</h4>
+            <p class="create-entry-desc">把多个任务按先后顺序收进一张组卡，每步完成后手动确认再推进下一步</p>
+          </button>
+
+          <button type="button" id="chooseGroupTemplateCreateBtn" class="create-entry-card is-group-template">
+            <div class="create-entry-top">
+              <span class="create-entry-icon" aria-hidden="true">📚</span>
+              <span id="entryGroupTemplateCountBadge" class="create-entry-badge is-count">0 个模板组</span>
+            </div>
+            <h4 class="create-entry-title">从模板组新建</h4>
+            <p class="create-entry-desc">挑选已保存的模板组，一键生成多步骤组卡，保存前还能再调整</p>
+          </button>
+        </div>
+
+        <div class="modal-footer">
+          <span class="helper-text">提示：点开任意已有任务卡片，均可点击「📋 保存为模板」沉淀常用模板</span>
+          <div class="modal-footer-right">
+            <button type="button" id="createEntryCancelBtn" class="btn btn-secondary">取消</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="environmentDialog" class="modal tool-detail-dialog environment-dialog" aria-labelledby="environmentHeading">
+    <div class="modal-header">
+      <h3 id="environmentHeading" class="modal-title-text">环境检测</h3>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="关闭环境检测" autofocus>&times;</button></form>
+    </div>
+    <div class="modal-section environment-body">
+      <div class="environment-toolbar">
+        <p id="environmentStatus" class="helper-text" role="status"></p>
+        <button type="button" id="environmentRefreshBtn" class="btn btn-secondary btn-sm">重新检测</button>
+      </div>
+      <div id="environmentResults" class="environment-results" hidden>
+        <section aria-labelledby="environmentRequiredTitle">
+          <h4 id="environmentRequiredTitle">必须项</h4>
+          <ul id="environmentRequired" class="environment-checks"></ul>
+        </section>
+        <section aria-labelledby="environmentRecommendedTitle">
+          <h4 id="environmentRecommendedTitle">推荐项</h4>
+          <ul id="environmentRecommended" class="environment-checks"></ul>
+        </section>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="imageGenSettingsDialog" class="modal tool-detail-dialog image-gen-settings-dialog" aria-labelledby="imageGenSettingsHeading">
+    <div class="modal-header">
+      <h3 id="imageGenSettingsHeading" class="modal-title-text">AI 批量生图设置</h3>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="关闭生图设置">&times;</button>
+      </form>
+    </div>
+    <div class="modal-section image-gen-settings-section">
+      <div class="image-gen-summary-bar">
+        <p id="imageGenEffectiveSummary" class="image-gen-effective-summary"></p>
+        <p id="imageGenSettingsFeedback" class="helper-text" role="status">选择即自动保存；任务未指定模型时按优先模型执行，优先模型失败时自动尝试次优先模型。</p>
+      </div>
+
+      <div class="image-gen-priority-grid">
+        <label class="field-label" for="imageGenPrimarySelect">优先模型
+          <select id="imageGenPrimarySelect" class="field-select"></select>
+        </label>
+        <label class="field-label" for="imageGenSecondarySelect">次优先模型
+          <select id="imageGenSecondarySelect" class="field-select"></select>
+        </label>
+      </div>
+
+      <div class="image-gen-models-block">
+        <div class="image-gen-models-head">
+          <span class="field-label">当前可用生图模型</span>
+          <button type="button" id="imageGenOpenConfigBtn" class="btn btn-secondary btn-xs">去配置模型</button>
+        </div>
+        <p id="imageGenModelsEmpty" class="helper-text image-gen-models-empty" hidden>
+          当前尚未启用任何生图模型。请点击右上角「去配置模型」，在「阿里云百炼」或「fal.ai」中启用生图模型（如 fal-ai/z-image/turbo、qwen-image-3.0、z-image-turbo 等）。
+        </p>
+        <ul id="imageGenModelList" class="image-gen-model-list" aria-label="可用生图模型清单"></ul>
+      </div>
+
+      <div class="modal-footer image-gen-settings-footer">
+        <span class="helper-text">修改后点击「保存」生效</span>
+        <div class="modal-footer-right">
+          <button type="button" id="imageGenSettingsCancelBtn" class="btn btn-secondary">取消</button>
+          <button type="button" id="imageGenSettingsSaveBtn" class="btn btn-primary">保存</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="projectFontsDialog" class="modal tool-detail-dialog project-fonts-dialog" aria-labelledby="projectFontsHeading">
+    <div class="modal-header">
+      <h3 id="projectFontsHeading" class="modal-title-text">项目内置字体库</h3>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="关闭项目内置字体库">&times;</button>
+      </form>
+    </div>
+    <div class="modal-section project-fonts-section">
+      <div class="image-gen-summary-bar">
+        <p id="projectFontsSummary" class="image-gen-effective-summary">正在读取项目字体库…</p>
+        <p class="helper-text">AI 员工绘图、制作封面或叠字时会自动从这里复制到沙盒内使用，不再访问 C:\Windows\Fonts 触发审批。你也可以直接把自定义 .ttf / .otf / .ttc 字体放进该文件夹。</p>
+      </div>
+      <div class="project-fonts-toolbar">
+        <input id="projectFontsSearch" type="search" class="field-input" placeholder="搜索字体名称或文件名" aria-label="搜索字体">
+        <div class="project-fonts-actions">
+          <button type="button" id="projectFontsOpenFolderBtn" class="btn btn-secondary btn-sm">📂 打开字体文件夹</button>
+          <button type="button" id="projectFontsRefreshBtn" class="btn btn-secondary btn-sm">🔄 刷新</button>
+        </div>
+      </div>
+      <p id="projectFontsEmpty" class="helper-text image-gen-models-empty" role="status" hidden></p>
+      <ul id="projectFontsList" class="project-fonts-list" aria-label="项目内置字体清单"></ul>
+    </div>
+  </dialog>
+
+  <dialog id="narrationVoiceDialog" class="modal tool-detail-dialog" aria-labelledby="narrationVoiceHeading">
+    <div class="modal-header">
+      <h3 id="narrationVoiceHeading" class="modal-title-text">分段配音音色</h3>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="关闭音色目录">&times;</button>
+      </form>
+    </div>
+    <div class="modal-section narration-voice-section">
+      <div class="narration-voice-toolbar">
+        <div id="narrationVoiceEngines" class="segmented-picker" role="group" aria-label="配音引擎">
+          <button type="button" class="seg-btn active" data-narration-engine="gemini" aria-pressed="true">Gemini</button>
+          <button type="button" class="seg-btn" data-narration-engine="qwen" aria-pressed="false">Qwen</button>
+          <button type="button" class="seg-btn" data-narration-engine="piper" aria-pressed="false">Piper 本地</button>
+        </div>
+        <input id="narrationVoiceSearch" type="search" class="field-input" placeholder="搜索音色" aria-label="搜索音色">
+      </div>
+      <div class="narration-voice-info">
+        <p id="narrationVoiceModel" class="helper-text"></p>
+        <p id="narrationVoiceFeedback" class="helper-text" role="status">点击音色即选用并保存，再点一次取消；没选时用默认音色</p>
+      </div>
+      <p id="narrationVoiceEmpty" class="helper-text" role="status" hidden></p>
+      <div id="narrationVoiceList" class="narration-voice-grid" aria-label="可用音色"></div>
+    </div>
+  </dialog>
+
+  <dialog id="remotionTemplateDialog" class="modal tool-detail-dialog" aria-labelledby="remotionTemplateHeading">
+    <div class="modal-header">
+      <div class="modal-header-left">
+        <button type="button" id="remotionTemplateBackBtn" class="btn btn-secondary btn-sm" hidden>← 返回</button>
+        <h3 id="remotionTemplateHeading" class="modal-title-text">动效模板</h3>
+      </div>
+      <form method="dialog">
+        <button type="submit" class="icon-btn" aria-label="关闭动效模板">&times;</button>
+      </form>
+    </div>
+    <div class="modal-section remotion-template-section" id="remotionTemplateList">
+      <button type="button" class="remotion-template-entry" data-remotion-template="NewsBriefing2">
+        <span class="remotion-template-icon is-briefing2" aria-hidden="true">2.0</span>
+        <span class="remotion-template-name">新闻简讯2.0 <span class="remotion-template-tag">推荐</span></span>
+        <span class="remotion-template-desc">明亮演播室 · 去框色带、自动多版式与色块转场，支持横竖屏开关</span>
+      </button>
+      <button type="button" class="remotion-template-entry" data-remotion-template="NewsBriefing">
+        <span class="remotion-template-icon is-briefing" aria-hidden="true">简</span>
+        <span class="remotion-template-name">新闻简报</span>
+        <span class="remotion-template-desc">演播室版式 · 左栏新闻文字，右栏关键数字和 7 种图表</span>
+      </button>
+      <button type="button" id="openNewsFlashTemplateBtn" class="remotion-template-entry" data-remotion-template="NewsFlash">
+        <span class="remotion-template-icon is-flash" aria-hidden="true">快</span>
+        <span class="remotion-template-name">新闻快讯 <span class="remotion-template-tag">旧版</span></span>
+        <span class="remotion-template-desc">NewsFlash · 开场、新闻卡片、字幕和结尾，新任务建议用新闻简报</span>
+      </button>
+    </div>
+    <div class="modal-section remotion-template-section" id="remotionTemplateDetail" hidden>
+      <div class="remotion-template-toolbar">
+        <div id="remotionTemplateSourcePicker" class="segmented-picker" role="group" aria-label="模板内容">
+          <button type="button" class="seg-btn active" data-remotion-source="defaults" aria-pressed="true">默认设置</button>
+          <button type="button" class="seg-btn" data-remotion-source="component" aria-pressed="false">组件代码</button>
+          <button type="button" class="seg-btn" data-remotion-source="library" aria-pressed="false" hidden>组件库</button>
+          <button type="button" class="seg-btn" data-remotion-source="style" aria-pressed="false" hidden>风格规范</button>
+          <button type="button" class="seg-btn" data-remotion-source="skill" aria-pressed="false" hidden>Skill</button>
+          <button type="button" class="seg-btn" data-remotion-source="tuning" aria-pressed="false" hidden>动画与音效</button>
+          <button type="button" class="seg-btn" data-remotion-source="typography" aria-pressed="false" hidden>字体与字幕</button>
+        </div>
+        <div class="remotion-template-copy" id="remotionTemplateCopy" hidden>
+          <span class="helper-text" id="remotionTemplateCopyStatus" role="status"></span>
+          <button type="button" class="btn btn-secondary btn-sm" id="remotionTemplateCopyBtn" disabled>一键复制</button>
+        </div>
+      </div>
+      <div class="remotion-template-subbar">
+        <button type="button" id="remotionTemplateCodeBackBtn" class="btn btn-secondary btn-sm" hidden>← 返回说明</button>
+        <p id="remotionTemplateSourceHelp" class="helper-text"></p>
+      </div>
+      <div id="remotionTemplateExtra" class="remotion-template-extra" hidden></div>
+      <p id="remotionTemplateStatus" class="helper-text" role="status" hidden></p>
+      <div id="remotionTemplateDocPanel" class="remotion-template-doc" tabindex="0" hidden></div>
+      <div id="remotionTemplateTuning" class="briefing-tuning" hidden></div>
+      <pre id="remotionTemplateCodePanel" class="remotion-template-code" tabindex="0" aria-label="模板源码" hidden><code id="remotionTemplateCode"></code></pre>
+    </div>
+  </dialog>
+
+  <div id="templateManagerBackdrop" class="modal-backdrop" hidden>
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="templateManagerHeading">
+      <div class="modal-header">
+        <h3 id="templateManagerHeading" class="modal-title-text">模板管理</h3>
+        <button type="button" id="templateManagerCloseBtn" class="icon-btn" aria-label="关闭模板管理">&times;</button>
+      </div>
+      <div class="modal-section template-picker-section">
+        <div id="templateManagerKinds" class="segmented-picker" role="group" aria-label="模板类型">
+          <button type="button" class="seg-btn active" data-template-kind="task" aria-pressed="true">任务模板</button>
+          <button type="button" class="seg-btn" data-template-kind="group" aria-pressed="false">模板组</button>
+        </div>
+        <div id="templateManagerList" class="template-picker-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 0G：任务组编辑器 ==================== -->
+  <div id="groupEditorBackdrop" class="modal-backdrop" hidden>
+    <div id="groupEditorModal" class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="groupEditorHeading">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <button type="button" id="groupEditorBackBtn" class="btn btn-secondary btn-sm">← 返回</button>
+          <h3 id="groupEditorHeading" class="modal-title-text">新建任务组</h3>
+        </div>
+        <button type="button" id="groupEditorCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section group-editor-section">
+        <div class="form-group">
+          <label id="groupTitleLabel" class="field-label" for="groupTitleInput">任务组名称</label>
+          <input
+            type="text"
+            id="groupTitleInput"
+            class="field-input"
+            maxlength="80"
+            placeholder="例如：今日科技新闻出片流程"
+          />
+          <p id="groupTitleError" class="form-error" hidden></p>
+        </div>
+
+        <div class="group-items-head">
+          <span class="field-label">组内任务（按顺序执行，可拖拽调整）</span>
+          <span id="groupItemsCount" class="helper-text">0 个步骤</span>
+        </div>
+        <div id="groupItemsList" class="group-items-list"></div>
+
+        <div class="group-add-row">
+          <button type="button" id="groupAddItemBtn" class="btn btn-secondary btn-sm">＋ 添加任务</button>
+          <button type="button" id="groupAddFromTemplateBtn" class="btn btn-secondary btn-sm">📋 从模板添加</button>
+          <button type="button" id="groupUseTemplateBtn" class="btn btn-secondary btn-sm" hidden>🗂 套用模板组</button>
+          <button type="button" id="groupSaveTemplateBtn" class="btn btn-secondary btn-sm">💾 存为模板组</button>
+        </div>
+
+        <div class="group-auto-workflow">
+          <span class="field-label">是否开启自动工作流</span>
+          <label class="schedule-check-pill">
+            <input type="checkbox" id="groupAutoWorkflowInput" />
+            <span>⚙ 开启自动工作流</span>
+          </label>
+          <p class="helper-text">开启后，一步完成就自动执行下一步；出错、需要审批，或下一步指派给人工 / 权限为「向我申请」的员工时停下来等你。</p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <span id="groupEditorHelp" class="helper-text">保存后是一张组卡，按顺序逐步执行</span>
+        <div class="modal-footer-right">
+          <button type="button" id="groupEditorCancelBtn" class="btn btn-secondary">取消</button>
+          <button type="button" id="groupEditorSaveBtn" class="btn btn-primary">确认新建</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 0T：使用模板组 ==================== -->
+  <div id="groupTemplateBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="groupTemplateHeading">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <button type="button" id="groupTemplateBackBtn" class="btn btn-secondary btn-sm">← 返回</button>
+          <h3 id="groupTemplateHeading" class="modal-title-text">从模板组新建</h3>
+        </div>
+        <button type="button" id="groupTemplateCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+      <div class="modal-section group-editor-section">
+        <p id="groupTemplateHelp" class="helper-text">选一个模板组，会打开一份新的任务组草稿，确认新建后才生成组卡。</p>
+        <div id="groupTemplateList" class="group-items-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 0B：从模板新建待做事项 ==================== -->
+  <div id="templatePickerModalBackdrop" class="modal-backdrop" hidden>
+    <div id="templatePickerModal" class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="templatePickerHeading">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <button type="button" id="templatePickerBackBtn" class="btn btn-secondary btn-sm">← 返回</button>
+          <h3 id="templatePickerHeading" class="modal-title-text">从模板新建</h3>
+        </div>
+        <button type="button" id="templatePickerCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section template-picker-section">
+        <div class="template-picker-toolbar">
+          <input
+            type="search"
+            id="templateSearchInput"
+            class="field-input template-search-input"
+            placeholder="搜索模板名称、标题或正文关键词…"
+            aria-label="搜索任务模板"
+          />
+          <span id="templatePickerSummary" class="helper-text">共 0 个模板</span>
+        </div>
+
+        <div id="templatePickerEmpty" class="template-picker-empty" hidden>
+          <p class="template-empty-title">还没有保存过任务模板</p>
+          <p class="helper-text">打开已有任务卡片，点击「📋 保存为模板」即可复用。</p>
+          <button type="button" id="templateEmptyManualBtn" class="btn btn-primary btn-sm">✏️ 先去手动新建</button>
+        </div>
+
+        <div id="templatePickerList" class="template-picker-list"></div>
+
+        <div class="modal-footer">
+          <span class="helper-text">支持「✏️ 编辑模板」、「选用并新建」或「⚡ 一键直接创建」</span>
+          <div class="modal-footer-right">
+            <button type="button" id="templatePickerCancelBtn" class="btn btn-secondary">关闭</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 0C：将已有卡片保存为任务模板 ==================== -->
+  <div id="saveTemplateModalBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="saveTemplateModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="saveTemplateHeading">
+      <div class="modal-header">
+        <h3 id="saveTemplateHeading" class="modal-title-text">📋 保存为任务模板</h3>
+        <button type="button" id="saveTemplateCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <form id="saveTemplateForm" class="modal-section edit-section" autocomplete="off" novalidate>
+        <div class="form-group">
+          <label class="field-label" for="saveTemplateNameInput">模板名称</label>
+          <input
+            type="text"
+            id="saveTemplateNameInput"
+            class="field-input"
+            placeholder="例如：每日经济新闻口播稿标准模板"
+            maxlength="80"
+          />
+          <p id="saveTemplateError" class="form-error" hidden></p>
+        </div>
+
+        <div id="saveTemplatePreview" class="save-template-preview"></div>
+
+        <div class="modal-footer">
+          <span class="helper-text">将自动保存标题、正文、优先级、类别、指派与定时设定</span>
+          <div class="modal-footer-right">
+            <button type="button" id="saveTemplateCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="submit" class="btn btn-primary">确认保存模板</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 0：新建待做事项（手动新建 / 模板预填二级页面） ==================== -->
+  <div id="createTaskModalBackdrop" class="modal-backdrop" hidden>
+    <div id="createTaskModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="createModalHeading">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <button type="button" id="createModalBackBtn" class="btn btn-secondary btn-sm">← 返回</button>
+          <h3 id="createModalHeading" class="modal-title-text">手动新建待做事项</h3>
+        </div>
+        <button type="button" id="createModalCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <form id="createTaskForm" class="modal-section edit-section" autocomplete="off" novalidate>
+        <div id="createTemplateNameGroup" class="form-group" hidden>
+          <label class="field-label" for="createTemplateNameInput">模板名称</label>
+          <input
+            type="text"
+            id="createTemplateNameInput"
+            class="field-input"
+            placeholder="请输入模板名称"
+            maxlength="80"
+            aria-label="模板名称"
+          />
+          <p id="createTemplateNameError" class="form-error" hidden></p>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" for="newTaskTitle">事项标题</label>
+          <input
+            type="text"
+            id="newTaskTitle"
+            class="field-input"
+            placeholder="请输入事项标题"
+            maxlength="120"
+            aria-label="事项标题"
+          />
+          <p id="newTaskError" class="form-error" hidden></p>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" for="newTaskNote">事项正文</label>
+          <textarea
+            id="newTaskNote"
+            class="field-textarea"
+            rows="4"
+            placeholder="请输入事项正文"
+            maxlength="20000"
+            aria-label="事项正文"
+          ></textarea>
+          <div class="note-mode-bar" data-note-mode-bar="create">
+            <div class="note-mode-buttons" role="group" aria-label="事项正文模式">
+              <button type="button" class="btn btn-secondary btn-sm note-mode-btn active" id="createNoteModeManualBtn" aria-pressed="true">手动输入</button>
+              <button type="button" class="btn btn-secondary btn-sm note-mode-btn" id="createNoteModeTemplateBtn" aria-pressed="false">固定模板</button>
+            </div>
+            <div id="createNoteBindingBadge" class="note-binding-badge" hidden>
+              <span id="createNoteBindingName" class="note-binding-name"></span>
+              <button type="button" class="note-binding-link" id="createNoteChangeTemplateBtn">更换</button>
+              <button type="button" class="note-binding-link" id="createNoteEditTemplateBtn">编辑源文件</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-group" id="groupRefRow" hidden>
+          <label class="field-label" for="groupRefMode">组内引用</label>
+          <select id="groupRefMode" class="field-input">
+            <option value="none">不接力</option>
+            <option value="previous">继承上一步</option>
+            <option value="selected">引用指定步骤</option>
+          </select>
+          <div id="groupRefList" class="group-ref-list"></div>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">优先级</span>
+          <div class="priority-picker" id="createPriorityPicker" role="radiogroup" aria-label="优先级">
+            <button type="button" class="priority-chip active" data-priority="normal">
+              <span class="priority-dot normal" aria-hidden="true"></span>普通
+            </button>
+            <button type="button" class="priority-chip" data-priority="high">
+              <span class="priority-dot high" aria-hidden="true"></span>重要
+            </button>
+            <button type="button" class="priority-chip" data-priority="urgent">
+              <span class="priority-dot urgent" aria-hidden="true"></span>紧急
+            </button>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label">任务级别</span>
+          <div id="createTaskLevelPicker" class="segmented-picker" role="radiogroup" aria-label="任务级别">
+            <button type="button" class="seg-btn active" data-task-level="main">主任务（M）</button>
+            <button type="button" class="seg-btn" data-task-level="sub"><svg class="subtask-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="3.5" r="1.8" fill="currentColor" stroke="none"></circle><path d="M4 5.5V9.5C4 10.6 4.9 11.5 6 11.5H12.5"></path><polyline points="10 9 12.5 11.5 10 14"></polyline></svg>子任务（S）</button>
+          </div>
+        </div>
+
+        <div id="createParentTaskRow" class="field-row" hidden>
+          <span class="field-label" id="newTaskParentLabel">所属主任务</span>
+          <select id="newTaskParentTask" class="field-select" aria-labelledby="newTaskParentLabel"></select>
+        </div>
+
+        <div class="field-row">
+          <span class="field-label" id="newTaskCategoryLabel">任务类别</span>
+          <select id="newTaskCategory" class="field-select" aria-labelledby="newTaskCategoryLabel"></select>
+        </div>
+
+        <div id="createRemotionModeRow" class="field-row" hidden>
+          <span class="field-label" id="newTaskRemotionModeLabel">动效模式</span>
+          <select id="newTaskRemotionMode" class="field-select" aria-labelledby="newTaskRemotionModeLabel">
+            <option value="template">模板(新闻快讯·旧版)</option>
+            <option value="briefing">模板(新闻简报)</option>
+            <option value="briefing2">模板(新闻简讯2.0)</option>
+            <option value="freeform">自由</option>
+          </select>
+        </div>
+
+        <div id="newTaskDeliveryContract" class="delivery-contract"></div>
+
+        <div id="createAudioOutputModeRow" class="field-row" hidden>
+          <span class="field-label" id="newTaskAudioOutputModeLabel">音频输出方式</span>
+          <select id="newTaskAudioOutputMode" class="field-select" aria-labelledby="newTaskAudioOutputModeLabel">
+            <option value="separate">单独输出</option>
+            <option value="merged">合并输出</option>
+          </select>
+        </div>
+
+        <div id="createFixedInputs" class="prompt-assets-box">
+          <div class="prompt-assets-head">
+            <span class="field-label">引用输入</span>
+            <button type="button" class="btn btn-secondary btn-sm task-input-add">＋ 添加引用</button>
+          </div>
+          <p class="helper-text task-input-legacy" hidden></p>
+          <button type="button" class="text-btn task-input-remove-legacy" hidden>移除旧引用</button>
+          <div class="task-input-list"></div>
+        </div>
+
+        <div id="createPromptAssetsRow" class="prompt-assets-box" hidden>
+          <div class="prompt-assets-head">
+            <span class="field-label">🎬 提示词素材（支持一次批量选择多条）</span>
+            <div class="prompt-assets-actions">
+              <button type="button" id="createSelectPromptAssetsBtn" class="btn btn-secondary btn-sm">📂 选择提示词素材</button>
+              <button type="button" id="createClearPromptAssetsBtn" class="text-btn" hidden>清空</button>
+            </div>
+          </div>
+          <p id="createPromptAssetsSummary" class="helper-text">未选择提示词素材（可直接从员工产出目录批量勾选几十个 .txt 提示词）。</p>
+          <div id="createPromptAssetsChips" class="prompt-asset-chips"></div>
+        </div>
+
+        <div class="assign-panel">
+          <div class="field-row">
+            <span class="field-label" id="newTaskAssigneeLabel">指派角色</span>
+            <select id="newTaskAssignee" class="field-select" aria-labelledby="newTaskAssigneeLabel"></select>
+          </div>
+
+          <div class="field-row">
+            <span class="field-label" id="newTaskReasoningEffortLabel">推理强度</span>
+            <select id="newTaskReasoningEffort" class="field-select" aria-labelledby="newTaskReasoningEffortLabel"></select>
+          </div>
+        </div>
+
+        <!-- 定时 / 周期执行配置（单次定时与周期性任务互斥） -->
+        <div class="schedule-panel">
+          <div class="field-row">
+            <span class="field-label">定时执行</span>
+            <div class="schedule-toggle-group">
+              <label class="schedule-check-pill">
+                <input type="checkbox" id="createScheduleOnceCheck" />
+                <span>⏰ 单次定时执行</span>
+              </label>
+              <label class="schedule-check-pill">
+                <input type="checkbox" id="createScheduleRecurCheck" />
+                <span>🔁 周期性任务</span>
+              </label>
+            </div>
+          </div>
+
+          <div id="createScheduleOnceBox" class="schedule-config-box" hidden>
+            <div class="schedule-inline-row">
+              <span class="schedule-sub-label">执行时间</span>
+              <input type="datetime-local" id="createScheduleOnceInput" class="field-input schedule-dt-input" aria-label="单次定时执行时间" />
+            </div>
+            <p class="helper-text">到达设定时间后自动触发执行（需保持工作台页面开启）。</p>
+          </div>
+
+          <div id="createScheduleRecurBox" class="schedule-config-box" hidden>
+            <div class="schedule-recur-row">
+              <select id="createScheduleFreq" class="compact-select" aria-label="执行周期">
+                <option value="daily">每天</option>
+                <option value="weekly">每周</option>
+                <option value="monthly">每月</option>
+              </select>
+              <select id="createScheduleWeekday" class="compact-select" aria-label="星期几" hidden>
+                <option value="1">周一</option>
+                <option value="2">周二</option>
+                <option value="3">周三</option>
+                <option value="4">周四</option>
+                <option value="5">周五</option>
+                <option value="6">周六</option>
+                <option value="7">周日</option>
+              </select>
+              <select id="createScheduleMonthDay" class="compact-select" aria-label="每月几日" hidden></select>
+              <select id="createScheduleHour" class="compact-select" aria-label="几点"></select>
+              <select id="createScheduleMinute" class="compact-select" aria-label="几分"></select>
+              <span class="schedule-suffix-text">执行</span>
+            </div>
+            <p class="helper-text">按周期自动重复触发执行（需保持工作台页面开启）。</p>
+          </div>
+
+          <p id="createScheduleError" class="form-error" hidden></p>
+        </div>
+
+        <div class="modal-footer">
+          <span></span>
+          <div class="modal-footer-right">
+            <button type="button" id="createModalCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="submit" id="createModalSubmitBtn" class="btn btn-primary">确认新建</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 1：事项归类 / 指派 / AI 执行 ==================== -->
+  <div id="taskModalBackdrop" class="modal-backdrop" hidden>
+    <div id="taskModal" class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="modalHeading">
+      <div class="task-modal-chrome">
+        <div class="modal-header task-modal-header">
+          <div class="task-modal-heading">
+            <h3 class="modal-title-text" id="modalHeading">任务详情</h3>
+            <div class="modal-status-wrap">
+              <span id="modalStatusBadge" class="status-badge">待做事项</span>
+              <span id="modalTaskLevelBadge" class="task-level-badge" hidden></span>
+              <span id="modalTaskCodeBadge" class="task-code-badge" hidden></span>
+              <span id="modalAiPublisherBadge" class="ai-published-badge" hidden>AI发布</span>
+              <span id="modalExecStatusPill" class="exec-status-pill" hidden></span>
+              <span id="modalTimestamp" class="modal-time"></span>
+            </div>
+          </div>
+          <button type="button" id="modalCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+        </div>
+        <div id="taskModalTabs" class="task-modal-tabs" role="tablist" aria-label="任务详情栏目">
+          <button id="taskTabInfo" type="button" role="tab" aria-selected="true" aria-controls="taskPanelInfo" data-task-tab="info">任务信息</button>
+          <button id="taskTabHistory" type="button" role="tab" aria-selected="false" aria-controls="taskPanelHistory" data-task-tab="history" tabindex="-1">历程<span id="taskTabHistoryCount" class="task-tab-count" hidden></span></button>
+          <button id="taskTabEdit" type="button" role="tab" aria-selected="false" aria-controls="taskPanelEdit" data-task-tab="edit" tabindex="-1">修改任务</button>
+          <button id="taskTabApproval" type="button" role="tab" aria-selected="false" aria-controls="taskPanelApproval" data-task-tab="approval" tabindex="-1">审批<span id="taskTabApprovalCount" class="task-tab-count" hidden></span><span id="taskTabApprovalMarker" class="task-tab-marker is-approval" aria-hidden="true" hidden></span></button>
+          <button id="taskTabError" type="button" role="tab" aria-selected="false" aria-controls="taskPanelError" data-task-tab="error" tabindex="-1">报错<span id="taskTabErrorCount" class="task-tab-count" hidden></span><span id="taskTabErrorMarker" class="task-tab-marker is-error" aria-hidden="true" hidden></span></button>
+        </div>
+      </div>
+
+      <!-- 执行历程：任务组按步骤、单个任务按版本 -->
+      <section id="taskPanelHistory" class="task-modal-panel" role="tabpanel" aria-labelledby="taskTabHistory" tabindex="0" hidden>
+        <p id="modalHistoryEmpty" class="task-panel-empty">还没有执行记录，任务执行后会在这里留档。</p>
+        <div id="modalHistoryContent" class="hist-panel" hidden>
+          <div class="hist-toolbar">
+            <p id="modalHistorySummary" class="hist-summary"></p>
+            <div id="modalHistoryFilters" class="hist-filter" role="group" aria-label="筛选历程">
+              <button type="button" class="hist-filter-btn active" data-history-filter="all" aria-pressed="true">全部</button>
+              <button type="button" class="hist-filter-btn" data-history-filter="delivered" aria-pressed="false">只看交付</button>
+              <button type="button" class="hist-filter-btn" data-history-filter="error" aria-pressed="false">只看报错</button>
+            </div>
+          </div>
+          <div id="modalHistoryTimeline" class="hist-list"></div>
+        </div>
+      </section>
+
+      <!-- 权限审批申请详情与处理区（按时间倒序展示全部审批记录，最新在前） -->
+      <section id="taskPanelApproval" class="task-modal-panel" role="tabpanel" aria-labelledby="taskTabApproval" tabindex="0" hidden>
+        <p id="modalApprovalEmpty" class="task-panel-empty">暂无审批记录</p>
+        <div id="modalApprovalSummaryBar" class="panel-record-summary" hidden></div>
+        <div id="modalApprovalSection" class="modal-section approval-section" hidden>
+          <div class="approval-section-head">
+            <div class="approval-title-row">
+              <span id="modalApprovalCaption" class="approval-badge-warn">⚠ 需要审批</span>
+              <span id="modalApprovalRoundBadge" class="record-round-badge" hidden></span>
+              <span id="modalApprovalSandboxBadge" class="approval-sandbox-badge" hidden>沙盒外改动申请</span>
+            </div>
+            <span id="modalApprovalTime" class="modal-time"></span>
+          </div>
+
+          <div class="approval-detail-box">
+            <div class="approval-kv">
+              <span class="approval-k">申请人</span>
+              <span id="modalApprovalRequester" class="approval-v"></span>
+            </div>
+            <div class="approval-kv">
+              <span class="approval-k">申请事项</span>
+              <span id="modalApprovalTitle" class="approval-v strong"></span>
+            </div>
+            <div class="approval-kv">
+              <span class="approval-k">触发原因</span>
+              <span id="modalApprovalReason" class="approval-v"></span>
+            </div>
+            <div class="approval-kv">
+              <span class="approval-k">影响范围</span>
+              <span id="modalApprovalScope" class="approval-v"></span>
+            </div>
+            <div class="approval-kv">
+              <span class="approval-k">建议方案</span>
+              <span id="modalApprovalAction" class="approval-v"></span>
+            </div>
+          </div>
+
+          <div id="modalApprovalPublishBox" class="approval-publish-box" hidden>
+            <div class="approval-publish-head">📋 拟发布到「待做事项」的任务清单</div>
+            <div id="modalApprovalPublishList" class="approval-publish-list"></div>
+          </div>
+
+          <div id="modalApprovalControls" class="approval-controls">
+            <textarea
+              id="modalApprovalNote"
+              class="field-textarea"
+              rows="3"
+              aria-label="审批意见"
+              placeholder="请输入审批意见或限制说明（可选，可写多行）"
+              maxlength="2000"
+            ></textarea>
+            <div class="approval-btn-row">
+              <button type="button" id="rejectTaskBtn" class="btn btn-danger-outline">✕ 驳回申请</button>
+              <button type="button" id="approveTaskBtn" class="btn btn-approve">✓ 批准并继续执行</button>
+            </div>
+          </div>
+
+          <div id="modalApprovalResolvedBar" class="approval-resolved-bar" hidden></div>
+        </div>
+        <div id="modalApprovalHistoryList" class="record-history-list" hidden></div>
+      </section>
+
+      <!-- 执行报错与人工介入处理区（按时间倒序展示全部报错记录，最新在前） -->
+      <section id="taskPanelError" class="task-modal-panel" role="tabpanel" aria-labelledby="taskTabError" tabindex="0" hidden>
+        <p id="modalErrorEmpty" class="task-panel-empty">暂无执行报错</p>
+        <div id="modalErrorSummaryBar" class="panel-record-summary" hidden></div>
+        <div id="modalErrorSection" class="modal-section error-section" hidden>
+          <div class="approval-section-head">
+            <div class="approval-title-row">
+              <span id="modalErrorCaption" class="error-badge-danger">⛔ 执行报错 · 需人工处理</span>
+              <span id="modalErrorRoundBadge" class="record-round-badge" hidden></span>
+            </div>
+            <span id="modalErrorTime" class="modal-time"></span>
+          </div>
+
+          <div class="error-detail-box">
+            <div class="approval-kv">
+              <span class="approval-k">上报员工</span>
+              <span id="modalErrorReporter" class="approval-v"></span>
+            </div>
+            <div class="approval-kv">
+              <span class="approval-k">报错摘要</span>
+              <span id="modalErrorTitle" class="approval-v strong"></span>
+            </div>
+            <div class="approval-kv">
+              <span class="approval-k">原因详情</span>
+              <span id="modalErrorReason" class="approval-v"></span>
+            </div>
+            <div class="approval-kv">
+              <span class="approval-k">处理建议</span>
+              <span id="modalErrorAction" class="approval-v"></span>
+            </div>
+          </div>
+
+          <div id="modalErrorControls" class="approval-controls">
+            <textarea
+              id="modalErrorNote"
+              class="field-textarea"
+              rows="3"
+              aria-label="人工修改说明"
+              placeholder="请输入人工修改说明或补充指引（重新执行时将自动传达给 AI 员工，可写多行）"
+              maxlength="2000"
+            ></textarea>
+            <div class="approval-btn-row">
+              <button type="button" id="resolveErrorManualBtn" class="btn btn-secondary">✓ 标记已人工接手</button>
+              <button type="button" id="resolveErrorRewindBtn" class="btn btn-secondary" hidden>⤺ 从断点重新执行</button>
+              <button type="button" id="resolveErrorRetryBtn" class="btn btn-danger-solid">↻ 按说明重新执行</button>
+            </div>
+          </div>
+
+          <div id="modalErrorResolvedBar" class="approval-resolved-bar" hidden></div>
+        </div>
+        <div id="modalErrorHistoryList" class="record-history-list" hidden></div>
+      </section>
+
+      <!-- 修改任务 -->
+      <section id="taskPanelEdit" class="task-modal-panel" role="tabpanel" aria-labelledby="taskTabEdit" tabindex="0" hidden>
+        <div id="modalGroupEditPanel" class="modal-section group-editor-section" hidden>
+          <p class="helper-text">任务组按顺序逐步执行。选择其中一步即可修改它的正文、指派人和引用。</p>
+
+          <div class="form-group">
+            <label class="field-label" for="modalGroupTitleInput">任务组名称</label>
+            <div class="field-row">
+              <input
+                type="text"
+                id="modalGroupTitleInput"
+                class="field-input"
+                maxlength="120"
+                placeholder="请输入任务组名称"
+              />
+              <button type="button" id="modalGroupTitleSaveBtn" class="btn btn-primary btn-sm">保存名称</button>
+            </div>
+            <p id="modalGroupTitleError" class="form-error" hidden></p>
+          </div>
+
+          <div class="group-items-head">
+            <span class="field-label">组内步骤</span>
+            <span id="modalGroupStepsCount" class="helper-text">0 步</span>
+          </div>
+          <div id="modalGroupStepsList" class="group-items-list"></div>
+
+          <div class="group-auto-workflow">
+            <span class="field-label">是否开启自动工作流</span>
+            <label class="schedule-check-pill">
+              <input type="checkbox" id="modalGroupAutoWorkflowInput" />
+              <span>⚙ 开启自动工作流</span>
+            </label>
+            <p class="helper-text">开启后，一步完成就自动执行下一步；出错、需要审批，或下一步指派给人工 / 权限为「向我申请」的员工时停下来等你。改动立即保存。</p>
+          </div>
+        </div>
+
+        <form id="modalEditForm" class="modal-section edit-section" novalidate>
+          <div class="form-group">
+            <label class="field-label" for="modalTitleInput">事项标题</label>
+            <input
+              type="text"
+              id="modalTitleInput"
+              class="field-input"
+              placeholder="请输入事项标题"
+              maxlength="120"
+              required
+            />
+            <p id="modalTitleError" class="form-error" hidden></p>
+          </div>
+
+          <div class="form-group">
+            <label class="field-label" for="modalNoteInput">事项正文</label>
+            <textarea
+              id="modalNoteInput"
+              class="field-textarea"
+              rows="3"
+              placeholder="请输入事项正文"
+              maxlength="20000"
+            ></textarea>
+            <div class="note-mode-bar" data-note-mode-bar="modal">
+              <div class="note-mode-buttons" role="group" aria-label="事项正文模式">
+                <button type="button" class="btn btn-secondary btn-sm note-mode-btn active" id="modalNoteModeManualBtn" aria-pressed="true">手动输入</button>
+                <button type="button" class="btn btn-secondary btn-sm note-mode-btn" id="modalNoteModeTemplateBtn" aria-pressed="false">固定模板</button>
+              </div>
+              <div id="modalNoteBindingBadge" class="note-binding-badge" hidden>
+                <span id="modalNoteBindingName" class="note-binding-name"></span>
+                <button type="button" class="note-binding-link" id="modalNoteChangeTemplateBtn">更换</button>
+                <button type="button" class="note-binding-link" id="modalNoteEditTemplateBtn">编辑源文件</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <span class="field-label">优先级</span>
+            <div id="modalPriorityPicker" class="priority-picker" role="radiogroup" aria-label="事项优先级">
+              <button type="button" class="priority-chip" data-priority="normal">
+                <span class="priority-dot normal" aria-hidden="true"></span>普通
+              </button>
+              <button type="button" class="priority-chip" data-priority="high">
+                <span class="priority-dot high" aria-hidden="true"></span>重要
+              </button>
+              <button type="button" class="priority-chip" data-priority="urgent">
+                <span class="priority-dot urgent" aria-hidden="true"></span>紧急
+              </button>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <span class="field-label">任务级别</span>
+            <div id="modalTaskLevelPicker" class="segmented-picker" role="radiogroup" aria-label="任务级别">
+              <button type="button" class="seg-btn active" data-task-level="main">主任务（M）</button>
+              <button type="button" class="seg-btn" data-task-level="sub"><svg class="subtask-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="3.5" r="1.8" fill="currentColor" stroke="none"></circle><path d="M4 5.5V9.5C4 10.6 4.9 11.5 6 11.5H12.5"></path><polyline points="10 9 12.5 11.5 10 14"></polyline></svg>子任务（S）</button>
+            </div>
+          </div>
+
+          <div id="modalParentTaskRow" class="field-row" hidden>
+            <span class="field-label" id="modalParentTaskLabel">所属主任务</span>
+            <select id="modalParentTaskSelect" class="field-select" aria-labelledby="modalParentTaskLabel"></select>
+          </div>
+
+          <div class="field-row">
+            <span class="field-label" id="modalCategoryLabel">任务类别</span>
+            <select id="modalCategorySelect" class="field-select" aria-labelledby="modalCategoryLabel"></select>
+          </div>
+
+          <div id="modalRemotionModeRow" class="field-row" hidden>
+            <span class="field-label" id="modalRemotionModeLabel">动效模式</span>
+            <select id="modalRemotionModeSelect" class="field-select" aria-labelledby="modalRemotionModeLabel">
+              <option value="template">模板(新闻快讯·旧版)</option>
+              <option value="briefing">模板(新闻简报)</option>
+              <option value="briefing2">模板(新闻简讯2.0)</option>
+              <option value="freeform">自由</option>
+            </select>
+          </div>
+
+          <div id="modalDeliveryContract" class="delivery-contract"></div>
+
+          <div id="modalAudioOutputModeRow" class="field-row" hidden>
+            <span class="field-label" id="modalAudioOutputModeLabel">音频输出方式</span>
+            <select id="modalAudioOutputModeSelect" class="field-select" aria-labelledby="modalAudioOutputModeLabel">
+              <option value="separate">单独输出</option>
+              <option value="merged">合并输出</option>
+            </select>
+          </div>
+
+          <div id="modalFixedInputs" class="prompt-assets-box">
+            <div class="prompt-assets-head">
+              <span class="field-label">引用输入</span>
+              <button type="button" class="btn btn-secondary btn-sm task-input-add">＋ 添加引用</button>
+            </div>
+            <p class="helper-text task-input-legacy" hidden></p>
+            <button type="button" class="text-btn task-input-remove-legacy" hidden>移除旧引用</button>
+            <div class="task-input-list"></div>
+          </div>
+
+          <div id="modalPromptAssetsRow" class="prompt-assets-box" hidden>
+            <div class="prompt-assets-head">
+              <span class="field-label">🎬 提示词素材（支持一次批量选择多条）</span>
+              <div class="prompt-assets-actions">
+                <button type="button" id="modalSelectPromptAssetsBtn" class="btn btn-secondary btn-sm">📂 选择提示词素材</button>
+                <button type="button" id="modalClearPromptAssetsBtn" class="text-btn" hidden>清空</button>
+              </div>
+            </div>
+            <p id="modalPromptAssetsSummary" class="helper-text">未选择提示词素材（可批量勾选或单独勾选失败条目补跑）。</p>
+            <div id="modalPromptAssetsChips" class="prompt-asset-chips"></div>
+          </div>
+
+          <!-- 指派角色与推理强度 -->
+          <div class="assign-panel">
+            <div class="field-row">
+              <span class="field-label" id="modalAssigneeLabel">指派角色</span>
+              <select id="modalAssigneeSelect" class="field-select" aria-labelledby="modalAssigneeLabel"></select>
+            </div>
+
+            <div class="field-row">
+              <span class="field-label" id="modalReasoningEffortLabel">推理强度</span>
+              <select id="modalReasoningEffortSelect" class="field-select" aria-labelledby="modalReasoningEffortLabel"></select>
+            </div>
+          </div>
+
+          <!-- 定时 / 周期执行配置（与新建弹窗互斥规则一致） -->
+          <div class="schedule-panel">
+            <div class="field-row">
+              <span class="field-label">定时执行</span>
+              <div class="schedule-toggle-group">
+                <label class="schedule-check-pill">
+                  <input type="checkbox" id="modalScheduleOnceCheck" />
+                  <span>⏰ 单次定时执行</span>
+                </label>
+                <label class="schedule-check-pill">
+                  <input type="checkbox" id="modalScheduleRecurCheck" />
+                  <span>🔁 周期性任务</span>
+                </label>
+              </div>
+            </div>
+
+            <div id="modalScheduleOnceBox" class="schedule-config-box" hidden>
+              <div class="schedule-inline-row">
+                <span class="schedule-sub-label">执行时间</span>
+                <input type="datetime-local" id="modalScheduleOnceInput" class="field-input schedule-dt-input" aria-label="单次定时执行时间" />
+              </div>
+            </div>
+
+            <div id="modalScheduleRecurBox" class="schedule-config-box" hidden>
+              <div class="schedule-recur-row">
+                <select id="modalScheduleFreq" class="compact-select" aria-label="执行周期">
+                  <option value="daily">每天</option>
+                  <option value="weekly">每周</option>
+                  <option value="monthly">每月</option>
+                </select>
+                <select id="modalScheduleWeekday" class="compact-select" aria-label="星期几" hidden>
+                  <option value="1">周一</option>
+                  <option value="2">周二</option>
+                  <option value="3">周三</option>
+                  <option value="4">周四</option>
+                  <option value="5">周五</option>
+                  <option value="6">周六</option>
+                  <option value="7">周日</option>
+                </select>
+                <select id="modalScheduleMonthDay" class="compact-select" aria-label="每月几日" hidden></select>
+                <select id="modalScheduleHour" class="compact-select" aria-label="几点"></select>
+                <select id="modalScheduleMinute" class="compact-select" aria-label="几分"></select>
+                <span class="schedule-suffix-text">执行</span>
+              </div>
+            </div>
+
+            <p id="modalScheduleError" class="form-error" hidden></p>
+          </div>
+
+          <div class="modal-footer">
+            <div class="modal-footer-left-tools">
+              <button type="button" id="modalDeleteBtn" class="btn btn-danger-ghost">删除事项</button>
+              <button type="button" id="modalSaveTemplateBtn" class="btn btn-secondary">📋 保存为模板</button>
+            </div>
+            <div class="modal-footer-right">
+              <button type="button" id="modalCancelBtn" class="btn btn-secondary">关闭</button>
+              <button type="submit" class="btn btn-primary">保存修改</button>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <section id="taskPanelInfo" class="modal-section task-modal-panel task-info-panel" role="tabpanel" aria-labelledby="taskTabInfo" tabindex="0">
+        <!-- 任务操作：主要操作直接显示，其余收进「更多」 -->
+        <div class="task-action-bar" role="group" aria-label="任务操作">
+          <div id="modalClassifyActions" class="task-action-main"></div>
+          <div id="modalMoreActionsWrap" class="task-action-more" hidden>
+            <button type="button" id="modalMoreActionsBtn" class="task-action-btn is-ghost task-action-more-btn" aria-haspopup="menu" aria-expanded="false" aria-controls="modalMoreActionsMenu">更多<span class="task-action-caret" aria-hidden="true">▾</span></button>
+            <div id="modalMoreActionsMenu" class="task-action-menu" role="menu" aria-label="更多任务操作" hidden></div>
+          </div>
+        </div>
+
+        <details id="modalInfoNoteCard" class="info-card" data-info-card="note">
+          <summary class="info-card-head">
+            <span class="info-card-chevron" aria-hidden="true">▸</span>
+            <span class="info-card-title">事项正文</span>
+            <span id="modalInfoNotePreview" class="info-card-preview"></span>
+          </summary>
+          <div class="info-card-body">
+            <div id="modalInfoPromptBadge" class="note-info-binding-badge" hidden></div>
+            <p id="modalInfoNote" class="task-info-note"></p>
+          </div>
+        </details>
+
+        <details id="modalInfoFieldsCard" class="info-card" data-info-card="fields">
+          <summary class="info-card-head">
+            <span class="info-card-chevron" aria-hidden="true">▸</span>
+            <span class="info-card-title">基础信息</span>
+            <span id="modalInfoFieldsPreview" class="info-card-preview"></span>
+          </summary>
+          <div class="info-card-body">
+            <dl id="modalInfoFields" class="task-info-fields"></dl>
+          </div>
+        </details>
+
+        <section id="modalSubtasksWrap" class="modal-subtasks-wrap info-block" hidden>
+          <div class="modal-subtasks-head">
+            <h4 id="modalSubtasksHeading" class="section-label modal-subtasks-title"><svg class="subtask-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="4" cy="3.5" r="1.8" fill="currentColor" stroke="none"></circle><path d="M4 5.5V9.5C4 10.6 4.9 11.5 6 11.5H12.5"></path><polyline points="10 9 12.5 11.5 10 14"></polyline></svg>关联必做子任务</h4>
+            <span id="modalSubtasksProgress" class="modal-subtasks-progress"></span>
+          </div>
+          <div id="modalSubtasksList" class="modal-subtasks-list"></div>
+          <div id="modalSubtasksEvents" class="modal-subtasks-events" hidden></div>
+        </section>
+
+        <section id="modalReworkSection" class="task-info-rework info-block" hidden>
+          <h4 class="section-label info-block-title">重做审核意见</h4>
+          <p id="modalReworkFeedback" class="rework-feedback"></p>
+          <button type="button" id="modalRejectedOutputBtn" class="view-output-btn" hidden>查看被退回的版本</button>
+        </section>
+
+        <section id="modalImagePreviewWrap" class="modal-image-preview-wrap info-block" hidden>
+          <h4 class="section-label info-block-title">本次生成图片</h4>
+          <div id="modalImagePreviewGrid" class="modal-image-preview-grid"></div>
+        </section>
+
+        <section id="modalAudioPreviewWrap" class="modal-audio-preview-wrap info-block" hidden>
+          <h4 class="section-label info-block-title">本次生成语音</h4>
+          <div id="modalAudioPreviewList" class="modal-audio-preview-list"></div>
+        </section>
+
+        <section id="modalVideoPreviewWrap" class="modal-video-preview-wrap info-block" hidden>
+          <h4 class="section-label info-block-title">本次生成视频</h4>
+          <div id="modalVideoPreviewList" class="modal-video-preview-list"></div>
+        </section>
+
+        <div id="modalAiOutputWrap" class="ai-output-card is-collapsed" hidden>
+          <div id="toggleAiOutputHeader" class="ai-output-header collapsible-head" role="button" tabindex="0" aria-expanded="false">
+            <div class="collapsible-title-group">
+              <span class="collapse-chevron" aria-hidden="true">▸</span>
+              <span id="modalAiOutputMeta" class="ai-output-meta">AI 执行产出</span>
+            </div>
+            <div class="collapsible-right-tools">
+              <button type="button" id="copyAiOutputBtn" class="text-btn">复制结果</button>
+              <span id="aiOutputToggleHint" class="collapse-hint">展开</span>
+            </div>
+          </div>
+          <pre id="modalAiOutputText" class="ai-output-body" hidden></pre>
+        </div>
+
+        <div id="modalExecLogWrap" class="exec-log-panel is-collapsed" hidden>
+          <div id="toggleExecLogHeader" class="exec-log-panel-head collapsible-head" role="button" tabindex="0" aria-expanded="false">
+            <div class="collapsible-title-group">
+              <span class="collapse-chevron" aria-hidden="true">▸</span>
+              <span class="field-label">执行日志</span>
+              <span id="modalExecLogCount" class="exec-log-count"></span>
+            </div>
+            <span id="execLogToggleHint" class="collapse-hint">展开</span>
+          </div>
+          <div id="modalExecLogList" class="exec-log-list" hidden></div>
+        </div>
+
+      </section>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 2：新建 / 编辑人员档案 ==================== -->
+  <div id="memberModalBackdrop" class="modal-backdrop" hidden>
+    <div id="memberModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="memberModalTitle">
+      <div class="modal-header">
+        <h3 id="memberModalTitle" class="modal-title-text">新建人员档案</h3>
+        <button type="button" id="memberModalCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <form id="memberForm" class="modal-section edit-section member-profile-form" novalidate>
+        <!-- 基本信息：始终展开 -->
+        <div class="mp-basic">
+          <div class="mp-identity">
+            <div class="mp-avatar-col">
+              <div id="memberAvatarPreview" class="member-avatar member-avatar-lg" aria-hidden="true">AI</div>
+              <input type="file" id="memberAvatarInput" accept="image/*" hidden />
+              <button type="button" id="uploadMemberAvatarBtn" class="mp-link-btn" title="上传本地图片，1:1 拖动裁剪缩放">上传头像</button>
+              <button type="button" id="resetMemberAvatarBtn" class="mp-link-btn is-danger" hidden>恢复默认</button>
+            </div>
+            <div class="mp-identity-main">
+              <div class="mp-identity-top">
+                <div id="memberTypePicker" class="segmented-picker" role="radiogroup" aria-label="人员类型">
+                  <button type="button" class="seg-btn active" data-type="ai">🤖 AI 员工</button>
+                  <button type="button" class="seg-btn" data-type="human">👤 人类成员</button>
+                </div>
+                <span id="memberEmployeeIdBadge" class="member-id-badge">ID 0000</span>
+              </div>
+              <div class="form-group">
+                <label class="field-label" for="memberNameInput">姓名 / 代号</label>
+                <input
+                  type="text"
+                  id="memberNameInput"
+                  class="field-input"
+                  placeholder="请输入姓名或 AI 代号"
+                  maxlength="40"
+                />
+                <p id="memberNameError" class="form-error" hidden></p>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label class="field-label" for="memberRankSelect">职级</label>
+            <select id="memberRankSelect" class="field-select" aria-label="员工职级">
+              <option value="specialist">🎯 专员（执行具体任务并交付成果）</option>
+              <option value="manager">👑 主管（可统筹拆解并向「待做事项」发布任务）</option>
+            </select>
+            <p id="memberRankDesc" class="helper-text"></p>
+          </div>
+
+          <div class="form-group">
+            <label class="field-label" for="memberBioInput">简介与专长</label>
+            <textarea
+              id="memberBioInput"
+              class="field-textarea"
+              rows="2"
+              placeholder="请输入人员简介或擅长领域"
+              maxlength="300"
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- AI 员工专属设定：分区折叠，标题右侧显示当前选择 -->
+        <div id="memberAiFields" class="mp-sections">
+          <section class="mp-section" data-mp-section="model">
+            <button type="button" class="mp-section-head" aria-expanded="true">
+              <span class="mp-chevron" aria-hidden="true"></span>
+              <span class="mp-section-title">模型与能力</span>
+              <span class="mp-section-summary" data-mp-summary="model"></span>
+            </button>
+            <div class="mp-section-body">
+              <div class="form-group">
+                <span class="field-label">绑定模型</span>
+                <div class="model-filter-layout">
+                  <div id="memberModelProviderFilter" class="model-filter-col" role="tablist" aria-label="按厂商筛选"></div>
+                  <div id="memberModelTierPicker" class="tier-picker" role="radiogroup" aria-label="AI 员工绑定模型"></div>
+                </div>
+              </div>
+
+              <div id="memberReasoningEffortRow" class="field-row">
+                <label class="field-label" for="memberReasoningEffortSelect">默认推理强度</label>
+                <select id="memberReasoningEffortSelect" class="field-select"></select>
+              </div>
+              <p id="memberReasoningEffortHelp" class="helper-text">任务里没选推理强度时用这里的设置；「默认」表示不额外指定，由模型自行决定。模型不支持时会自动按默认执行并在任务历程里提示。</p>
+
+              <div class="form-group">
+                <span class="field-label">能力类型</span>
+                <div id="memberModelModePicker" class="permission-picker" role="radiogroup" aria-label="模型能力类型">
+                  <button type="button" class="permission-chip active" data-model-mode="text">常规工具（文本/研报/代码）</button>
+                  <button type="button" class="permission-chip" data-model-mode="image">🎨 原生生图</button>
+                  <button type="button" class="permission-chip" data-model-mode="tts">🎙 语音合成 TTS</button>
+                  <button type="button" class="permission-chip" data-model-mode="local_tts">🎧 本地配音（Piper）</button>
+                  <button type="button" class="permission-chip" data-model-mode="cloud_tts">☁️ 云端配音（Qwen-TTS）</button>
+                  <button type="button" class="permission-chip" data-model-mode="video">🎬 视频生成（万相）</button>
+                </div>
+                <p id="memberModelModeDesc" class="helper-text"></p>
+              </div>
+
+              <div id="memberTtsVoiceRow" class="field-row" hidden>
+                <label class="field-label" for="memberTtsVoiceSelect">默认音色</label>
+                <select id="memberTtsVoiceSelect" class="field-select">
+                  <option value="Kore">Kore（女声 · 清晰干练 / 播报推荐）</option>
+                  <option value="Aoede">Aoede（女声 · 温和自然）</option>
+                  <option value="Zephyr">Zephyr（女声 · 轻快明亮）</option>
+                  <option value="Leda">Leda（女声 · 柔和亲切）</option>
+                  <option value="Charon">Charon（男声 · 沉稳资讯播音）</option>
+                  <option value="Puck">Puck（男声 · 活力明快）</option>
+                  <option value="Fenrir">Fenrir（男声 · 厚重有力）</option>
+                  <option value="Orus">Orus（男声 · 理性专业）</option>
+                </select>
+              </div>
+
+              <div id="memberVideoConfigRow" class="field-row" hidden>
+                <label class="field-label" for="memberVideoSizeSelect">视频规格</label>
+                <div class="video-config-controls">
+                  <select id="memberVideoSizeSelect" class="field-select" aria-label="默认视频分辨率">
+                    <option value="1280*720">1280×720（720P 横屏 16:9 · 推荐）</option>
+                    <option value="720*1280">720×1280（720P 竖屏 9:16）</option>
+                    <option value="960*960">960×960（方形 1:1）</option>
+                    <option value="1920*1080">1920×1080（1080P 横屏 16:9）</option>
+                    <option value="1080*1920">1080×1920（1080P 竖屏 9:16）</option>
+                  </select>
+                  <select id="memberVideoDurationSelect" class="compact-select" aria-label="默认视频时长">
+                    <option value="5">5 秒</option>
+                    <option value="10">10 秒</option>
+                    <option value="15">15 秒</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="mp-section" data-mp-section="permission">
+            <button type="button" class="mp-section-head" aria-expanded="true">
+              <span class="mp-chevron" aria-hidden="true"></span>
+              <span class="mp-section-title">执行权限</span>
+              <span class="mp-section-summary" data-mp-summary="permission"></span>
+            </button>
+            <div class="mp-section-body">
+              <div id="memberPermissionPicker" class="permission-picker" role="radiogroup" aria-label="AI 员工执行权限">
+                <button type="button" class="permission-chip" data-permission="full_in_sandbox">完全放权（项目内）</button>
+                <button type="button" class="permission-chip active" data-permission="ask_important">仅重要事项申请</button>
+                <button type="button" class="permission-chip" data-permission="ask_all">向我申请</button>
+              </div>
+              <p id="memberPermissionDesc" class="helper-text"></p>
+              <p class="sandbox-guard-note">安全红线：即使选择「完全放权（项目内）」，也严禁超出项目沙盒做改动；超界需求必须提请审批。</p>
+            </div>
+          </section>
+
+          <section id="memberManagerSection" class="mp-section" data-mp-section="manager" hidden>
+            <button type="button" class="mp-section-head" aria-expanded="true">
+              <span class="mp-chevron" aria-hidden="true"></span>
+              <span class="mp-section-title">主管权限</span>
+              <span class="mp-section-summary" data-mp-summary="manager"></span>
+            </button>
+            <div class="mp-section-body">
+              <div id="memberPublishPermGroup" class="form-group">
+                <span class="field-label">发布任务</span>
+                <div id="memberPublishPermPicker" class="permission-picker" role="radiogroup" aria-label="主管任务发布权限">
+                  <button type="button" class="permission-chip active" data-publish-permission="auto_create">自动建卡</button>
+                  <button type="button" class="permission-chip" data-publish-permission="auto_execute">自动执行</button>
+                </div>
+                <p id="memberPublishPermDesc" class="helper-text"></p>
+              </div>
+
+              <div id="managerApprovalPermGroup" class="form-group">
+                <span class="field-label">审批</span>
+                <div id="managerApprovalPermPicker" class="permission-picker" role="radiogroup" aria-label="主管审批权限">
+                  <button type="button" class="permission-chip" data-manager-approval-permission="auto_approve">自动审批</button>
+                  <button type="button" class="permission-chip active" data-manager-approval-permission="human_approve">人类审批</button>
+                </div>
+                <p id="managerApprovalPermDesc" class="helper-text"></p>
+              </div>
+            </div>
+          </section>
+
+          <section class="mp-section" data-mp-section="prompt">
+            <button type="button" class="mp-section-head" aria-expanded="true">
+              <span class="mp-chevron" aria-hidden="true"></span>
+              <span class="mp-section-title">系统提示词</span>
+              <span class="mp-section-summary" data-mp-summary="prompt"></span>
+            </button>
+            <div class="mp-section-body">
+              <textarea
+                id="memberPromptInput"
+                class="field-textarea"
+                rows="4"
+                aria-label="系统提示词（AI 角色设定）"
+                placeholder="请输入给该 AI 员工的角色设定、工作风格与输出规范"
+                maxlength="1000"
+              ></textarea>
+            </div>
+          </section>
+        </div>
+
+        <!-- 员工专属工作目录（与产出资料并行管理） -->
+        <section id="memberWorkspaceBox" class="mp-section" data-mp-section="workspace">
+          <button type="button" class="mp-section-head" aria-expanded="true">
+            <span class="mp-chevron" aria-hidden="true"></span>
+            <span class="mp-section-title">工作目录与产出</span>
+            <span class="mp-section-summary" data-mp-summary="workspace"></span>
+          </button>
+          <div class="mp-section-body">
+            <div class="mp-workspace-actions">
+              <button type="button" id="openMemberWorkspaceBtn" class="btn btn-secondary btn-sm">📂 打开目录</button>
+            </div>
+
+            <div class="workspace-tree-pills">
+              <span class="workspace-folder-pill">📁 profile/ <small>员工资料</small></span>
+              <span class="workspace-folder-pill">📁 outputs/ <small>产出资料</small></span>
+              <span class="workspace-folder-pill">📁 logs/ <small>执行日志</small></span>
+            </div>
+
+            <div id="memberOutputsList" class="workspace-outputs-list"></div>
+          </div>
+        </section>
+
+        <div class="modal-footer">
+          <button type="button" id="memberDeleteBtn" class="btn btn-danger-ghost" hidden>删除档案</button>
+          <div class="modal-footer-right">
+            <button type="button" id="memberCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="submit" class="btn btn-primary">保存档案</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 3：配置模型（多厂商方块入口 + 厂商详情） ==================== -->
+  <div id="geminiModalBackdrop" class="modal-backdrop" hidden>
+    <div id="geminiModal" class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="geminiModalTitle">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <button type="button" id="modelHubBackBtn" class="btn btn-secondary btn-sm" hidden>← 返回厂商</button>
+          <h3 id="geminiModalTitle" class="modal-title-text">配置模型</h3>
+        </div>
+        <button type="button" id="geminiModalCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <!-- 视图 A：厂商方块卡片选择 -->
+      <div id="modelHubGridView" class="modal-section model-hub-view">
+        <p class="helper-text">选择要配置的模型厂商，接入 API 并管理工作台全局可用模型池：</p>
+
+        <div class="provider-tile-grid">
+          <button type="button" id="providerTileGemini" class="provider-tile tile-gemini">
+            <div class="provider-tile-top">
+              <span class="provider-logo logo-gemini" aria-hidden="true">✦</span>
+              <span id="tileGeminiStatus" class="provider-status-pill unconfigured">未配置</span>
+            </div>
+            <div class="provider-tile-body">
+              <h4 class="provider-tile-name">Google Gemini</h4>
+              <p class="provider-tile-desc">接入 Google Gemini API，按账号实际拉取到的可用模型自由添加</p>
+            </div>
+            <div id="tileGeminiModels" class="provider-tile-models"></div>
+          </button>
+
+          <button type="button" id="providerTileDeepSeek" class="provider-tile tile-deepseek">
+            <div class="provider-tile-top">
+              <span class="provider-logo logo-deepseek" aria-hidden="true">DS</span>
+              <span id="tileDeepSeekStatus" class="provider-status-pill unconfigured">未配置</span>
+            </div>
+            <div class="provider-tile-body">
+              <h4 class="provider-tile-name">DeepSeek</h4>
+              <p class="provider-tile-desc">接入 DeepSeek API，按账号实际拉取到的可用模型自由添加</p>
+            </div>
+            <div id="tileDeepSeekModels" class="provider-tile-models"></div>
+          </button>
+
+          <button type="button" id="providerTileOpenAI" class="provider-tile tile-openai">
+            <div class="provider-tile-top">
+              <span class="provider-logo logo-openai" aria-hidden="true">AI</span>
+              <span id="tileOpenAIStatus" class="provider-status-pill unconfigured">未配置</span>
+            </div>
+            <div class="provider-tile-body">
+              <h4 class="provider-tile-name">OpenAI</h4>
+              <p class="provider-tile-desc">接入 OpenAI API，支持 GPT 对话模型与 TTS 语音合成</p>
+            </div>
+            <div id="tileOpenAIModels" class="provider-tile-models"></div>
+          </button>
+
+          <button type="button" id="providerTileAliyun" class="provider-tile tile-aliyun">
+            <div class="provider-tile-top">
+              <span class="provider-logo logo-aliyun" aria-hidden="true">云</span>
+              <span id="tileAliyunStatus" class="provider-status-pill unconfigured">未配置</span>
+            </div>
+            <div class="provider-tile-body">
+              <h4 class="provider-tile-name">阿里云百炼</h4>
+              <p class="provider-tile-desc">接入 DashScope API，支持通义万相视频生成（t2v/i2v）及通义千问模型</p>
+            </div>
+            <div id="tileAliyunModels" class="provider-tile-models"></div>
+          </button>
+
+          <button type="button" id="providerTileFal" class="provider-tile tile-fal">
+            <div class="provider-tile-top">
+              <span class="provider-logo logo-fal" aria-hidden="true">FAL</span>
+              <span id="tileFalStatus" class="provider-status-pill unconfigured">未配置</span>
+            </div>
+            <div class="provider-tile-body">
+              <h4 class="provider-tile-name">fal.ai</h4>
+              <p class="provider-tile-desc">接入海外推理平台 fal.ai，拉取并启用 Z-Image-Turbo、FLUX 等高速低价生图模型</p>
+            </div>
+            <div id="tileFalModels" class="provider-tile-models"></div>
+          </button>
+
+          <button type="button" id="providerTileAgyCli" class="provider-tile tile-agy-cli">
+            <div class="provider-tile-top">
+              <span class="provider-logo logo-agy-cli" aria-hidden="true">CLI</span>
+              <span id="tileAgyCliStatus" class="provider-status-pill unconfigured">未配置</span>
+            </div>
+            <div class="provider-tile-body">
+              <h4 class="provider-tile-name">Antigravity CLI（本机套餐）</h4>
+              <p class="provider-tile-desc">调用本机 agy CLI，直接消耗你的反重力 / Google AI 订阅套餐额度，免充值 API Key</p>
+            </div>
+            <div id="tileAgyCliModels" class="provider-tile-models"></div>
+          </button>
+        </div>
+
+        <div class="modal-footer">
+          <span id="modelHubPoolSummary" class="helper-text"></span>
+          <div class="modal-footer-right">
+            <button type="button" id="modelHubCloseFooterBtn" class="btn btn-secondary">关闭</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视图 B：具体厂商配置表单（Gemini / DeepSeek / 阿里云 / Antigravity CLI 共用） -->
+      <form id="geminiForm" class="modal-section edit-section" hidden novalidate>
+        <div class="field-row" id="geminiModeRow">
+          <span class="field-label">接入方式</span>
+          <div id="geminiModePicker" class="segmented-picker" role="radiogroup" aria-label="接入方式">
+            <button type="button" class="seg-btn active" data-mode="direct">浏览器直连</button>
+            <button type="button" class="seg-btn" data-mode="proxy">本地代理 (server.py)</button>
+          </div>
+        </div>
+        <p id="geminiModeHint" class="helper-text"></p>
+
+        <div class="form-group" id="geminiApiKeyGroup">
+          <label class="field-label" id="providerApiKeyLabel" for="geminiApiKeyInput">API Key</label>
+          <div class="password-input-wrap">
+            <input
+              type="password"
+              id="geminiApiKeyInput"
+              class="field-input password-input"
+              placeholder="请输入 API Key（仅保存在本地浏览器）"
+              autocomplete="off"
+            />
+            <button
+              type="button"
+              id="toggleApiKeyVisibilityBtn"
+              class="password-eye-btn"
+              title="显示/隐藏 API Key"
+              aria-label="显示或隐藏 API Key"
+            >
+              <svg id="apiKeyEyeShow" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              <svg id="apiKeyEyeHide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" hidden>
+                <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"></path>
+                <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"></path>
+                <line x1="1" y1="1" x2="23" y2="23"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" id="providerBaseUrlLabel" for="geminiBaseUrlInput">API Base URL（可选中转地址）</label>
+          <input
+            type="text"
+            id="geminiBaseUrlInput"
+            class="field-input"
+            placeholder="请输入接口地址（默认官方地址）"
+          />
+        </div>
+
+        <div class="form-group" id="dashscopeUrlRow" hidden>
+          <label class="field-label" for="dashscopeUrlInput">DashScope 原生地址（语音合成 / 万相视频等）</label>
+          <input
+            type="text"
+            id="dashscopeUrlInput"
+            class="field-input"
+            placeholder="https://dashscope.aliyuncs.com"
+          />
+          <p class="helper-text">对话模型走上面的 Base URL（兼容模式）；语音合成、万相视频等原生接口走这里。留空则自动从 Base URL 推导。</p>
+        </div>
+
+        <div class="tier-model-header">
+          <span class="field-label" id="addGeminiModelLabel">该厂商已启用模型（将汇入工作台可用模型池）</span>
+          <button type="button" id="fetchGeminiModelsBtn" class="text-btn">🔄 拉取账号可用模型</button>
+        </div>
+
+        <div id="enabledModelsList" class="enabled-models-list"></div>
+
+        <div class="form-group">
+          <input
+            type="search"
+            id="modelSearchInput"
+            class="field-input"
+            placeholder="🔍 搜索模型（如 qwen / max / tts / vl），两百多个也能秒找"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="model-add-row">
+          <select id="addGeminiModelSelect" class="field-select full-width" aria-labelledby="addGeminiModelLabel"></select>
+          <button type="button" id="addGeminiModelBtn" class="btn btn-secondary btn-sm">+ 添加</button>
+        </div>
+        <input
+          type="text"
+          id="addGeminiModelCustom"
+          class="field-input custom-model-input"
+          placeholder="请输入自定义模型 ID 后点击「+ 添加」"
+          hidden
+        />
+
+        <p id="geminiTestResult" class="helper-text" hidden></p>
+
+        <div class="modal-footer">
+          <button type="button" id="testGeminiBtn" class="btn btn-secondary">测试连接</button>
+          <div class="modal-footer-right">
+            <button type="button" id="geminiCancelBtn" class="btn btn-secondary">返回</button>
+            <button type="submit" class="btn btn-primary">保存配置</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 4：图片裁剪与缩放（首页背景图 / 人员头像通用） ==================== -->
+  <div id="bgCropModalBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="bgCropModal" class="modal modal-crop" role="dialog" aria-modal="true" aria-labelledby="bgCropModalTitle">
+      <div class="modal-header">
+        <h3 id="bgCropModalTitle" class="modal-title-text">裁剪与缩放背景图</h3>
+        <button type="button" id="bgCropCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section crop-modal-body">
+        <p id="bgCropHint" class="helper-text">拖动图片调整取景位置，滚动鼠标滚轮或拖动下方滑块进行缩放（取景框比例与首页仪表盘完全一致）。</p>
+
+        <div id="bgCropStage" class="crop-stage">
+          <canvas id="bgCropCanvas" class="crop-canvas"></canvas>
+          <div id="bgCropOverlay" class="crop-grid-overlay" aria-hidden="true"></div>
+        </div>
+
+        <div class="crop-toolbar">
+          <div class="crop-zoom-group">
+            <span class="field-label">缩放</span>
+            <input
+              type="range"
+              id="bgCropZoomRange"
+              class="crop-zoom-slider"
+              min="1"
+              max="3"
+              step="0.01"
+              value="1"
+              aria-label="缩放比例"
+            />
+            <span id="bgCropZoomValue" class="crop-zoom-value">100%</span>
+          </div>
+          <div class="crop-quick-btns">
+            <button type="button" id="bgCropResetBtn" class="btn btn-secondary btn-sm">重置构图</button>
+            <button type="button" id="bgCropReuploadBtn" class="btn btn-secondary btn-sm">重新选图</button>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <span id="bgCropDimInfo" class="helper-text"></span>
+          <div class="modal-footer-right">
+            <button type="button" id="bgCropCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="button" id="bgCropConfirmBtn" class="btn btn-primary">确认应用背景</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 5：删除员工确认（是否删除遗留档案资料） ==================== -->
+  <div id="deleteMemberModalBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="deleteMemberModal" class="modal modal-confirm" role="dialog" aria-modal="true" aria-labelledby="deleteMemberModalTitle">
+      <div class="modal-header">
+        <h3 id="deleteMemberModalTitle" class="modal-title-text">确认删除员工档案</h3>
+        <button type="button" id="deleteMemberCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section delete-confirm-body">
+        <p id="deleteMemberMessage" class="delete-confirm-msg"></p>
+        <div class="delete-workspace-summary">
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">工作目录</span>
+            <code id="deleteMemberWorkspacePath" class="workspace-path-code"></code>
+          </div>
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">包含内容</span>
+            <span id="deleteMemberWorkspaceMeta" class="delete-ws-v"></span>
+          </div>
+        </div>
+        <p class="helper-text">提示：选择「保留档案资料」将在目录中写入归档说明并保留全部历史文件；选择「一并删除遗留资料」会彻底移除该员工目录。</p>
+
+        <div class="delete-confirm-footer">
+          <button type="button" id="deleteMemberCancelBtn" class="btn btn-secondary">取消</button>
+          <div class="delete-confirm-actions">
+            <button type="button" id="deleteMemberKeepBtn" class="btn btn-secondary">仅删除员工（保留资料）</button>
+            <button type="button" id="deleteMemberPurgeBtn" class="btn btn-danger-solid">删除员工并删除遗留资料</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <dialog id="taskSpaceDialog" class="modal task-review-dialog task-space-dialog" aria-labelledby="taskSpaceTitle">
+    <div class="modal-header task-space-header">
+      <h3 class="modal-title-text" id="taskSpaceTitle">占用空间</h3>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="关闭占用空间" autofocus>&times;</button></form>
+    </div>
+    <div class="modal-section task-space-content">
+      <p id="taskSpaceStatus" class="helper-text" role="status" hidden></p>
+      <ul id="taskSpaceGrid" class="task-space-grid" aria-label="任务占用空间" hidden></ul>
+    </div>
+  </dialog>
+
+  <dialog id="clearDeletedOutputsDialog" class="modal modal-confirm task-review-dialog" aria-labelledby="clearDeletedOutputsTitle" aria-describedby="clearDeletedOutputsMessage">
+    <div class="modal-header">
+      <div class="modal-header-left">
+        <span id="clearDeletedOutputsStep" class="purge-step-badge step-1">第 1 步 / 共 2 步</span>
+        <h3 class="modal-title-text" id="clearDeletedOutputsTitle">一键清空任务产出</h3>
+      </div>
+    </div>
+    <div class="modal-section delete-confirm-body">
+      <p id="clearDeletedOutputsMessage" class="delete-confirm-msg"></p>
+      <p id="clearDeletedOutputsError" class="form-error clear-deleted-outputs-error" role="alert" hidden></p>
+      <div class="delete-confirm-footer">
+        <button type="button" id="clearDeletedOutputsCancel" class="btn btn-secondary" autofocus>取消</button>
+        <div class="delete-confirm-actions">
+          <button type="button" id="clearDeletedOutputsBack" class="btn btn-secondary" hidden>返回上一步</button>
+          <button type="button" id="clearDeletedOutputsNext" class="btn btn-danger-outline">继续，进入二级确认</button>
+          <button type="button" id="clearDeletedOutputsConfirm" class="btn btn-danger-solid" hidden>确认清除产出</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== 弹窗 6：彻底删除任务（二级确认） ==================== -->
+  <div id="purgeTaskModalBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="purgeTaskModal" class="modal modal-confirm" role="dialog" aria-modal="true" aria-labelledby="purgeTaskModalTitle">
+      <div class="modal-header">
+        <div class="modal-header-left">
+          <span id="purgeStepBadge" class="purge-step-badge step-1">第 1 步 / 共 2 步</span>
+          <h3 id="purgeTaskModalTitle" class="modal-title-text">确认彻底删除该任务</h3>
+        </div>
+        <button type="button" id="purgeTaskCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section delete-confirm-body">
+        <p id="purgeTaskDesc" class="delete-confirm-msg"></p>
+        <div class="delete-workspace-summary">
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">任务标题</span>
+            <span id="purgeTaskTitleText" class="delete-ws-v strong"></span>
+          </div>
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">清除范围</span>
+            <span class="delete-ws-v">从本地数据库中永久抹除该任务、审批/报错记录及全部执行日志</span>
+          </div>
+        </div>
+        <p id="purgeTaskFinalWarn" class="sandbox-guard-note" hidden>
+          ⚠ 最终确认：点击下方「确认彻底清除数据」后，该任务将从数据库中彻底删除且无法撤销或找回！
+        </p>
+
+        <div class="delete-confirm-footer">
+          <button type="button" id="purgeTaskCancelBtn" class="btn btn-secondary">取消</button>
+          <div class="delete-confirm-actions">
+            <button type="button" id="purgeTaskBackBtn" class="btn btn-secondary" hidden>← 返回上一步</button>
+            <button type="button" id="purgeTaskNextBtn" class="btn btn-danger-outline">继续，进入二级确认 →</button>
+            <button type="button" id="purgeTaskConfirmBtn" class="btn btn-danger-solid" hidden>⛔ 确认彻底清除数据</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="moveRunningTaskBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div class="modal modal-confirm" role="alertdialog" aria-modal="true" aria-labelledby="moveRunningTaskTitle" aria-describedby="moveRunningTaskMessage moveRunningTaskHelp">
+      <div class="modal-header">
+        <h3 id="moveRunningTaskTitle" class="modal-title-text">任务进行中，是否确认移动？</h3>
+      </div>
+      <div class="modal-section delete-confirm-body">
+        <p id="moveRunningTaskMessage" class="delete-confirm-msg"></p>
+        <p id="moveRunningTaskHelp" class="helper-text">确认后会取消本轮执行并清理未完成产出。此前已交付的版本会保留。</p>
+        <p id="moveRunningTaskError" class="form-error" role="alert" hidden></p>
+        <div class="modal-footer">
+          <span></span>
+          <div class="modal-footer-right">
+            <button type="button" id="moveRunningTaskBack" class="btn btn-secondary">返回</button>
+            <button type="button" id="moveRunningTaskConfirm" class="btn btn-danger-solid">确认移动</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 7：已成功任务再次执行确认 ==================== -->
+  <!-- 从备份恢复数据（确认） -->
+  <div id="restoreBackupBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="restoreBackupModal" class="modal modal-confirm" role="dialog" aria-modal="true" aria-labelledby="restoreBackupTitle">
+      <div class="modal-header">
+        <h3 id="restoreBackupTitle" class="modal-title-text">从备份恢复数据</h3>
+        <button type="button" id="restoreBackupCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section delete-confirm-body">
+        <p class="delete-confirm-msg">恢复后，任务、人员和各项设置都会变回这份备份里的样子，之后做的改动不再显示。</p>
+        <div class="delete-workspace-summary">
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">备份时间</span>
+            <span id="restoreBackupTime" class="delete-ws-v strong"></span>
+          </div>
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">备份类型</span>
+            <span id="restoreBackupKind" class="delete-ws-v"></span>
+          </div>
+        </div>
+        <p class="helper-text">恢复前会先把当前数据自动备份一份（「恢复前自动备份」），恢复错了可以再用它恢复回来。恢复完成后页面会自动刷新。</p>
+        <p id="restoreBackupWarning" class="form-error" hidden></p>
+        <p id="restoreBackupError" class="form-error" hidden></p>
+
+        <div class="modal-footer">
+          <span></span>
+          <div class="modal-footer-right">
+            <button type="button" id="restoreBackupCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="button" id="restoreBackupConfirmBtn" class="btn btn-danger-solid">确认恢复</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="reexecuteModalBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="reexecuteModal" class="modal modal-confirm" role="dialog" aria-modal="true" aria-labelledby="reexecuteModalTitle">
+      <div class="modal-header">
+        <h3 id="reexecuteModalTitle" class="modal-title-text">再次执行确认</h3>
+        <button type="button" id="reexecuteCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section delete-confirm-body">
+        <p id="reexecuteMessage" class="delete-confirm-msg">已执行过该任务，是否再次执行？</p>
+        <div class="delete-workspace-summary">
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">任务标题</span>
+            <span id="reexecuteTaskTitle" class="delete-ws-v strong"></span>
+          </div>
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">执行记录</span>
+            <span id="reexecuteLastInfo" class="delete-ws-v"></span>
+          </div>
+        </div>
+        <p id="reexecuteHint" class="helper-text"></p>
+
+        <div class="modal-footer">
+          <span></span>
+          <div class="modal-footer-right">
+            <button type="button" id="reexecuteCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="button" id="reexecuteConfirmBtn" class="btn btn-primary">确认再次执行</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 8：打回重做（添加审核意见或说明） ==================== -->
+  <dialog id="taskReviewDialog" class="modal modal-confirm task-review-dialog" aria-labelledby="taskReviewTitle">
+    <form method="dialog">
+      <div class="modal-header">
+        <h3 id="taskReviewTitle" class="modal-title-text">确认验收</h3>
+      </div>
+      <div class="modal-section">
+        <p id="taskReviewMessage" class="delete-confirm-msg"></p>
+        <div class="modal-footer">
+          <button type="submit" value="cancel" class="btn btn-secondary" autofocus>取消</button>
+          <button type="submit" value="accept-sync" class="btn btn-secondary" id="projectReviewSyncBtn">通过并同步…</button>
+          <button type="submit" value="accept" class="btn btn-primary">确认通过</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="projectSetupDialog" class="modal task-review-dialog project-dialog project-setup-dialog" aria-labelledby="projectSetupTitle">
+    <form id="projectSetupForm">
+      <div class="modal-header">
+        <h3 id="projectSetupTitle" class="modal-title-text">新建项目</h3>
+        <button type="button" class="icon-btn" id="projectSetupCloseBtn" aria-label="关闭弹窗">&times;</button>
+      </div>
+      <div class="modal-section project-dialog-body">
+        <label for="projectSetupPath" class="field-label" id="projectPathLabel">存储位置</label>
+        <div class="project-path-input">
+          <input id="projectSetupPath" class="field-input" placeholder="选择文件夹，也可粘贴绝对路径" required />
+          <button type="button" class="btn btn-secondary" id="projectPickFolder">选择文件夹</button>
+        </div>
+        <label id="projectNameField" class="field-label">项目名称
+          <input id="projectSetupName" class="field-input" maxlength="60" placeholder="例如：全球经济速览" />
+        </label>
+        <p class="helper-text" id="projectSetupHint"></p>
+        <p id="projectSetupError" class="form-error" role="alert" hidden></p>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="projectSetupCancel">取消</button>
+          <button type="submit" class="btn btn-primary" id="projectSetupConfirm">新建项目</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="projectSyncDialog" class="modal task-review-dialog project-dialog project-sync-dialog" aria-labelledby="projectSyncTitle">
+    <form id="projectSyncForm">
+      <div class="modal-header">
+        <h3 id="projectSyncTitle" class="modal-title-text">同步到项目库</h3>
+        <button type="button" class="icon-btn" id="projectSyncCloseBtn" aria-label="关闭弹窗">&times;</button>
+      </div>
+      <div class="modal-section project-dialog-body">
+        <p class="project-sync-task" id="projectSyncTask"></p>
+        <div class="project-library-actions" id="projectSyncEmpty" hidden>
+          <button type="button" class="btn btn-secondary" data-project-setup="open">📂 打开已有文件夹</button>
+          <button type="button" class="btn btn-primary" data-project-setup="create">+ 新建项目</button>
+        </div>
+        <div id="projectSyncOptions" class="project-sync-options" hidden>
+          <label class="field-label">目标项目
+            <select id="projectSyncTarget" class="field-select"></select>
+          </label>
+          <label class="field-label">归档日期
+            <input id="projectSyncDate" class="field-input" type="date" />
+          </label>
+          <label class="field-label" id="projectSyncScopeField">同步范围
+            <select id="projectSyncScope" class="field-select">
+              <option value="all" selected>全阶段交付</option>
+              <option value="final">仅最终交付</option>
+            </select>
+          </label>
+        </div>
+        <p id="projectSyncStatus" class="helper-text" role="status"></p>
+        <ul id="projectSyncFiles" class="project-sync-files" aria-label="同步文件清单" hidden></ul>
+        <p id="projectSyncError" class="form-error" role="alert" hidden></p>
+        <div class="modal-footer">
+          <div class="project-sync-footer-left">
+            <button type="button" class="btn btn-secondary btn-sm" id="projectSyncAddProjectBtn" data-project-setup="create" hidden>+ 新建并存入项目</button>
+          </div>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" id="projectSyncCancel">取消</button>
+            <button type="submit" class="btn btn-primary" id="projectSyncConfirm" disabled>确认同步</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 任务组「从断点重新执行」：勾选要重新执行的步骤，没勾的已完成步骤保留、执行时跳过 -->
+  <dialog id="groupRewindDialog" class="modal modal-confirm task-review-dialog group-rewind-dialog" aria-labelledby="groupRewindTitle">
+    <form method="dialog">
+      <div class="modal-header">
+        <h3 id="groupRewindTitle" class="modal-title-text">从断点重新执行</h3>
+      </div>
+      <div class="modal-section">
+        <p class="helper-text group-rewind-help">勾选要重新执行的步骤：勾上一步时，后面的已完成步骤会一起勾上，可以再取消。没勾的已完成步骤和交付保持不变，执行时直接跳过；还没完成的步骤一定会执行。要先改内容，就选「回到这步，先修改」。</p>
+        <div id="groupRewindList" class="group-rewind-list" role="group" aria-label="选择要重新执行的步骤"></div>
+        <div class="modal-footer">
+          <button type="submit" value="cancel" class="btn btn-secondary">取消</button>
+          <button type="submit" value="edit" id="groupRewindEditBtn" class="btn btn-secondary" disabled>回到这步，先修改</button>
+          <button type="submit" value="run" id="groupRewindRunBtn" class="btn btn-primary" disabled>开始执行</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="reworkModalBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="reworkModal" class="modal modal-confirm" role="dialog" aria-modal="true" aria-labelledby="reworkModalTitle">
+      <div class="modal-header">
+        <h3 id="reworkModalTitle" class="modal-title-text">添加审核意见或说明</h3>
+        <button type="button" id="reworkCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <form id="reworkForm" class="modal-section edit-section" novalidate>
+        <div class="delete-workspace-summary">
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">打回任务</span>
+            <span id="reworkTaskTitle" class="delete-ws-v strong"></span>
+          </div>
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">历史情况</span>
+            <span id="reworkPrevSummary" class="delete-ws-v"></span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="field-label" for="reworkFeedbackInput">审核意见 / 进一步提示词</label>
+          <textarea
+            id="reworkFeedbackInput"
+            class="field-textarea"
+            rows="4"
+            placeholder="请输入需要修改的地方、补充要求或新的提示词（系统将结合原任务与上一版成果一并发送给 AI 重做）"
+            maxlength="1500"
+          ></textarea>
+          <p id="reworkFeedbackError" class="form-error" hidden></p>
+        </div>
+
+        <div class="modal-footer">
+          <span></span>
+          <div class="modal-footer-right">
+            <button type="button" id="reworkCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="submit" class="btn btn-primary">↩ 确认打回重做</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 9：历史任务按日期筛选 ==================== -->
+  <div id="archivedDateModalBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="archivedDateModal" class="modal modal-confirm" role="dialog" aria-modal="true" aria-labelledby="archivedDateModalTitle">
+      <div class="modal-header">
+        <h3 id="archivedDateModalTitle" class="modal-title-text">📅 历史任务时间筛选</h3>
+        <button type="button" id="archivedDateCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <form id="archivedDateForm" class="modal-section edit-section" novalidate>
+        <div class="form-group">
+          <label class="field-label" for="archivedDateInput">选择要查看的日期</label>
+          <input type="date" id="archivedDateInput" class="field-input" />
+          <p id="archivedDateHint" class="helper-text"></p>
+          <p id="archivedDateError" class="form-error" hidden></p>
+        </div>
+
+        <div id="archivedQuickDatesWrap" class="form-group" hidden>
+          <span class="field-label" id="archivedQuickDatesLabel">近期有归档记录的日期</span>
+          <div id="archivedQuickDatesList" class="archived-quick-dates"></div>
+        </div>
+
+        <div class="modal-footer">
+          <span></span>
+          <div class="modal-footer-right">
+            <button type="button" id="archivedDateCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="submit" class="btn btn-primary">确认查看该日任务</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 选择具体交付文件 ==================== -->
+  <div id="inputPickerBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <section class="modal modal-wide input-picker-modal" role="dialog" aria-modal="true" aria-labelledby="inputPickerHeading">
+      <div class="modal-header">
+        <h3 id="inputPickerHeading" class="modal-title-text">选择具体交付文件</h3>
+        <button id="inputPickerClose" type="button" class="icon-btn" aria-label="关闭引用选择">×</button>
+      </div>
+      <div class="modal-section prompt-asset-modal-body">
+        <div class="prompt-asset-toolbar">
+          <input id="inputPickerSearch" type="search" class="field-input" aria-label="搜索引用文件" placeholder="搜索任务、员工或文件名" />
+          <select id="inputPickerType" class="field-select" aria-label="素材类型">
+            <option value="">全部类型</option>
+            <option value="document">文档</option>
+            <option value="audio">音频</option>
+            <option value="image">图片</option>
+            <option value="video">视频</option>
+          </select>
+        </div>
+        <div id="inputPickerList" class="input-picker-list"></div>
+        <p id="inputPickerPairs" class="helper-text" hidden></p>
+        <div class="modal-footer">
+          <span id="inputPickerCount" class="helper-text" aria-live="polite"></span>
+          <div class="modal-footer-right">
+            <button id="inputPickerCancel" type="button" class="btn btn-secondary">取消</button>
+            <button id="inputPickerApply" type="button" class="btn btn-primary">应用引用</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ==================== 弹窗 10：选择提示词素材（批量多选） ==================== -->
+  <div id="promptAssetModalBackdrop" class="modal-backdrop modal-backdrop-top" hidden>
+    <div id="promptAssetModal" class="modal modal-wide" role="dialog" aria-modal="true" aria-labelledby="promptAssetModalTitle">
+      <div class="modal-header">
+        <h3 id="promptAssetModalTitle" class="modal-title-text">📂 选择视频提示词素材</h3>
+        <button type="button" id="promptAssetModalCloseBtn" class="icon-btn" aria-label="关闭弹窗">&times;</button>
+      </div>
+
+      <div class="modal-section prompt-asset-modal-body">
+        <div class="prompt-asset-toolbar">
+          <input
+            type="search"
+            id="promptAssetSearchInput"
+            class="field-input"
+            placeholder="搜索员工名、任务名或提示词文件名（如 大肥鱼 / S01）…"
+            aria-label="筛选提示词素材"
+          />
+          <button type="button" id="promptAssetRefreshBtn" class="btn btn-secondary btn-sm">🔄 刷新</button>
+          <button type="button" id="promptAssetImportLocalBtn" class="btn btn-secondary btn-sm">+ 从电脑导入 .txt</button>
+          <input type="file" id="promptAssetLocalFileInput" accept=".txt,.md,text/plain" multiple hidden />
+        </div>
+
+        <p class="helper-text">自动扫描各员工产出目录中的提示词文件，支持整目录一键全选或自由勾选；批量生成时遇网络波动不会自动重试，避免重复扣费。</p>
+
+        <div id="promptAssetGroupsList" class="prompt-asset-groups-list"></div>
+
+        <div class="modal-footer">
+          <span id="promptAssetSelectedSummary" class="helper-text">已选 0 个素材</span>
+          <div class="modal-footer-right">
+            <button type="button" id="promptAssetClearAllBtn" class="btn btn-secondary">清空已选</button>
+            <button type="button" id="promptAssetCancelBtn" class="btn btn-secondary">取消</button>
+            <button type="button" id="promptAssetConfirmBtn" class="btn btn-primary">确认选择</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 弹窗 11：新建 / 编辑 .txt 提示词 ==================== -->
+  <dialog id="promptEditorDialog" class="modal prompt-editor-dialog" aria-labelledby="promptEditorTitle">
+    <form id="promptEditorForm" novalidate>
+      <div class="modal-header">
+        <h3 id="promptEditorTitle" class="modal-title-text">新建 .txt 提示词</h3>
+        <button type="button" class="icon-btn" id="promptEditorCloseBtn" aria-label="关闭弹窗">&times;</button>
+      </div>
+      <div class="modal-section prompt-editor-body">
+        <div class="form-group">
+          <label class="field-label" for="promptEditorName">提示词文件名</label>
+          <div class="prompt-name-input-row">
+            <input
+              type="text"
+              id="promptEditorName"
+              class="field-input"
+              placeholder="例如：新闻简讯2.0出片提示词"
+              maxlength="84"
+              required
+            />
+            <span class="prompt-ext-tag">.txt</span>
+          </div>
+        </div>
+        <div class="form-group">
+          <div class="prompt-content-head">
+            <label class="field-label" for="promptEditorContent">提示词正文</label>
+            <span id="promptEditorCharCount" class="helper-text">0 字</span>
+          </div>
+          <textarea
+            id="promptEditorContent"
+            class="field-textarea prompt-editor-textarea"
+            rows="13"
+            placeholder="请输入要固定保存的提示词内容（支持长文，将保存为 UTF-8 编码的 .txt 文件）…"
+          ></textarea>
+        </div>
+        <p id="promptEditorError" class="form-error" hidden></p>
+        <div class="modal-footer">
+          <span class="helper-text">固定保存至当前账号的「提示词库」目录，绑定此文件的任务执行时自动读取最新内容。</span>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" id="promptEditorCancelBtn">取消</button>
+            <button type="submit" class="btn btn-primary" id="promptEditorSaveBtn">保存 .txt</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ==================== 弹窗 12：选择绑定固定提示词模板 ==================== -->
+  <dialog id="promptPickerDialog" class="modal prompt-picker-dialog" aria-labelledby="promptPickerTitle">
+    <div class="modal-header">
+      <h3 id="promptPickerTitle" class="modal-title-text">📄 选择绑定固定提示词模板</h3>
+      <button type="button" class="icon-btn" id="promptPickerCloseBtn" aria-label="关闭弹窗">&times;</button>
+    </div>
+    <div class="modal-section prompt-picker-body">
+      <div class="prompt-picker-toolbar">
+        <input
+          type="search"
+          id="promptPickerSearch"
+          class="field-input"
+          placeholder="搜索提示词文件名或正文关键词…"
+          aria-label="搜索提示词模板"
+        />
+        <button type="button" class="btn btn-secondary btn-sm" id="promptPickerRefreshBtn">🔄 刷新</button>
+        <button type="button" class="btn btn-primary btn-sm" id="promptPickerNewBtn">+ 新建 .txt</button>
+      </div>
+      <div id="promptPickerFolderBar" class="prompt-picker-folders" hidden></div>
+      <div id="promptPickerEmpty" class="project-library-empty prompt-picker-empty" hidden>
+        <p class="project-empty-title">提示词库里还没有 .txt 文件</p>
+        <p class="helper-text">点击右上角「+ 新建 .txt」即可马上创建并绑定。</p>
+      </div>
+      <div class="prompt-picker-split">
+        <div id="promptPickerList" class="prompt-picker-list" role="listbox" aria-label="可选提示词列表"></div>
+        <div class="prompt-picker-preview">
+          <div class="prompt-picker-preview-head">
+            <strong id="promptPickerPreviewName">请选择左侧提示词文件</strong>
+            <span id="promptPickerPreviewMeta" class="helper-text"></span>
+          </div>
+          <pre id="promptPickerPreviewBody" class="prompt-picker-preview-body"></pre>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="helper-text">绑定后，提示词库里修改该 .txt 文件时，此任务执行会自动读取最新内容。</span>
+        <div class="modal-footer-right">
+          <button type="button" class="btn btn-secondary" id="promptPickerCancelBtn">取消</button>
+          <button type="button" class="btn btn-primary" id="promptPickerConfirmBtn" disabled>确认绑定</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== 弹窗 13：提示词库新建文件夹 ==================== -->
+  <dialog id="promptFolderDialog" class="modal prompt-folder-dialog" aria-labelledby="promptFolderTitle">
+    <form id="promptFolderForm" novalidate>
+      <div class="modal-header">
+        <h3 id="promptFolderTitle" class="modal-title-text">📁 新建提示词文件夹</h3>
+        <button type="button" class="icon-btn" id="promptFolderCloseBtn" aria-label="关闭弹窗">&times;</button>
+      </div>
+      <div class="modal-section prompt-editor-body">
+        <div class="form-group">
+          <label class="field-label" for="promptFolderName">文件夹名称</label>
+          <input
+            type="text"
+            id="promptFolderName"
+            class="field-input"
+            placeholder="例如：新闻简讯 / 封面生图 / 调研分析"
+            maxlength="80"
+            required
+          />
+          <p id="promptFolderParentHint" class="helper-text"></p>
+        </div>
+        <p id="promptFolderError" class="form-error" hidden></p>
+        <div class="modal-footer">
+          <span class="helper-text">将在本地磁盘「提示词库」目录内同步创建真实子文件夹，支持拖拽 .txt 提示词移入。</span>
+          <div class="modal-footer-right">
+            <button type="button" class="btn btn-secondary" id="promptFolderCancelBtn">取消</button>
+            <button type="submit" class="btn btn-primary" id="promptFolderSaveBtn">创建文件夹</button>
+          </div>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 操作反馈 Toast（支持撤销） -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+</body>
+</html>

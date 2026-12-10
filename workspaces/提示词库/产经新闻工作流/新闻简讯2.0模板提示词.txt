@@ -1,0 +1,6 @@
+根据引用的口播稿、配音和时间轴，用新闻简讯2.0模板做一条新闻视频。
+1. 时间轴已由上一步分段配音生成，不要调用 transcribe_narration，也不要用 run_python 另写脚本。
+2. 填参数：按口播稿顺序，每条新闻写一项 stories。数字只用口播稿里出现过的。节目名 programName 固定填「泉球经济速览」：「泉球」是节目名，不是错别字，不要改成「全球」。时间轴段数应等于 stories 数加开场、结尾两段，对不上时按工具报错调整。引用里有 news01.png～news10.png 时，第 N 条新闻的 stories 项填 image: "newsNN.png"（不要拿封面图充当新闻插图）；同一条新闻拆成两段时只在第一段填。每条新闻的 layout 留空，由 2.0 模板按内容自动切换版式（仅人物/纪念类可设 mood: "tribute"）。
+3. 渲染：调用 render_remotion_video，mode=template、template=NewsBriefing2，不要手动传 width 和 height（画幅按 2.0 模板设置自动生效），audio_file 传引用的配音 WAV，narration_timeline 原样传引用的时间轴 JSON 路径，文件名用「泉球经济速览+日期.mp4」。工具提示参数要改时，逐条改完再调用。
+4. 交付：结果展示里保留 MP4。
+5. 异常：缺素材、稿件和音轨对不上、段数怎么调都不一致时，提交任务报错，写明第几条新闻、原因和需要确认的内容。

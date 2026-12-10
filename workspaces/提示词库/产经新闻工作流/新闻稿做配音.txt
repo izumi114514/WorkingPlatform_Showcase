@@ -1,0 +1,6 @@
+根据引用的口播稿做分段配音，并生成和配音严格对齐的时间轴。
+1. 读取口播稿 .md，口播稿共 13 个自然段：介绍 1 段、开场 1 段、新闻 10 段、结尾 1 段。把介绍段和开场段按原顺序接在一起，合成一段 intro，最终拆成 12 段（intro 1 段、新闻 10 段、结尾 1 段），写成分镜 JSON 存到「过程资料/口播分镜.json」，格式：{"scenes":[{"scene_id":"intro","display_text":"开场","tts_text":"该段原文"},{"scene_id":"news01","display_text":"第1条新闻标题","tts_text":"该段原文"},……,{"scene_id":"outro","display_text":"结尾","tts_text":"该段原文"}]}。tts_text 照抄原文，一字不改。
+2. 调用 synthesize_narration_segments：storyboard_file 传上面的分镜，engine 用 qwen，model 用 qwen3-tts-flash，不传 voice。
+3. 调用 build_narration_timeline：manifest_file 传上一步返回的 manifestPath，fps 用 30。
+4. 交付 build_narration_timeline 生成的人声 WAV、时间轴 JSON 和 SRT，不要另写脚本拼接音频。
+5. 异常：口播稿不是 13 个自然段、某段配音失败或时间轴生成失败时，提交任务报错，写明第几段和原因。

@@ -1,0 +1,50 @@
+# ===== 密钥与环境变量（.env.example 保留在仓库中）=====
+.env
+.env.local
+.env.*.local
+
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# ===== 内置运行时与本地字体资产（体积大，不随源码入库）=====
+runtime/
+piper/
+fonts/*.ttf
+fonts/*.ttc
+fonts/*.otf
+fonts/*.woff
+fonts/*.woff2
+
+# ===== Remotion 工程依赖与渲染缓存 =====
+remotion_studio/node_modules/
+remotion_studio/out/
+remotion_studio/.remotion/
+remotion_studio/.cache/
+remotion_studio/public/_render_audio/
+remotion_studio/public/_render_images/
+
+# ===== 员工工作目录：Showcase 保留 izumi 数据库、头像、员工档案与提示词库，排除产出与敏感运行态 =====
+workspaces/*/outputs/
+workspaces/*/logs/
+workspaces/.runtime/backups/
+workspaces/.runtime/acl-reports/
+workspaces/.runtime/schedules.json
+workspaces/.runtime/jobs.json
+workspaces/.runtime/server.log
+workspaces/.runtime/market_cache.json
+workspaces/.runtime/*.db-wal
+workspaces/.runtime/*.db-shm
+# 管理员 izumi 以外各账号的数据库与员工目录（运行时数据）
+accounts/
+
+# ===== 系统与编辑器杂项 =====
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+*.tmp
+*.bak

@@ -1,0 +1,22 @@
+{
+  "id": "member_42f02661-21bc-4a11-9f23-6e45401ea394",
+  "employeeId": "0004",
+  "name": "阿里视频师傅",
+  "rank": "specialist",
+  "role": "专员",
+  "type": "ai",
+  "bio": "负责文生视频、图生视频",
+  "defaultModel": "wan2.6-t2v",
+  "modelMode": "video",
+  "isImageModel": false,
+  "ttsVoice": "Kore",
+  "videoSize": "1280*720",
+  "videoDuration": 10,
+  "permissionLevel": "ask_important",
+  "publishPermission": "auto_create",
+  "managerApprovalPermission": "human_approve",
+  "systemPrompt": "",
+  "workspaceDir": "阿里视频师傅_42f02661-21b",
+  "avatarFile": "avatar.jpg",
+  "updatedAt": "2026-12-11T03:48:26"
+}

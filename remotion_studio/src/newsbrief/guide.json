@@ -1,0 +1,56 @@
+{
+  "name": "新闻简报",
+  "composition": "NewsBriefing",
+  "summary": "演播室版式：左栏新闻文字，右栏关键数字和 7 种图表，配开场、片尾回顾、字幕与进度条",
+  "source": "由 gemini-4-neon 制作的《今日经济新闻 2026-12-05》整理而来",
+  "component": {
+    "path": "remotion_studio/src/newsbrief/NewsBriefing.tsx",
+    "help": "模板主文件：把组件库拼成一整期节目，决定什么时候显示开场、哪段新闻、片尾。"
+  },
+  "style": {
+    "doc": "remotion_studio/src/newsbrief/STYLE.md",
+    "code": "remotion_studio/src/newsbrief/theme.ts",
+    "help": "颜色、字号、版面尺寸和动画节奏。文字说明在下面，具体数值在 theme.ts。"
+  },
+  "skill": {
+    "doc": "remotion_studio/src/newsbrief/SKILL.md",
+    "help": "任务选「模板（新闻简报）」时，这份说明会自动附在执行模型的提示里，低成本模型照着填 JSON 就能出片。"
+  },
+  "groups": [
+    {
+      "title": "版面组件",
+      "items": [
+        { "name": "背景 Backdrop", "path": "remotion_studio/src/newsbrief/components/Backdrop.tsx", "desc": "深蓝底 + 缓慢平移的细网格 + 右上角随情绪变色的光晕。" },
+        { "name": "顶栏 BroadcastHeader", "path": "remotion_studio/src/newsbrief/components/BroadcastHeader.tsx", "desc": "左边节目名和日期，中间 01～N 新闻进度格（当前条加宽高亮），右边当前板块标签。" },
+        { "name": "左栏 StoryColumn", "path": "remotion_studio/src/newsbrief/components/StoryColumn.tsx", "desc": "编号牌、分类、两行大标题、带色条的副标题，3 条要点依次滑入。标题太长时自动缩小字号。" },
+        { "name": "过场页 StoryIntro", "path": "remotion_studio/src/newsbrief/components/StoryIntro.tsx", "desc": "每条新闻正文前的过场：上面序号和标题，下面这条新闻的插图（缓慢推近，角上标 AI 生成示意图）；没有插图时序号和标题居中放大。标题句读完就切正文。" },
+        { "name": "右栏 KeyDataPanel", "path": "remotion_studio/src/newsbrief/components/KeyDataPanel.tsx", "desc": "上面一个关键数字，中间放图表并撑满剩余空间，底部显示本段播放进度。" },
+        { "name": "字幕条 CaptionBar", "path": "remotion_studio/src/newsbrief/components/CaptionBar.tsx", "desc": "底部居中的深色圆角条，按配音时间轴逐句淡入淡出。" },
+        { "name": "底部进度条 ProgressTicker", "path": "remotion_studio/src/newsbrief/components/ProgressTicker.tsx", "desc": "贴着屏幕最下沿，显示整期播到哪里，颜色随当前段变化。" },
+        { "name": "开场 OpeningScene", "path": "remotion_studio/src/newsbrief/components/OpeningScene.tsx", "desc": "英文副名和日期、大标题弹入、主色横线展开，今天各条新闻的分类标签依次亮起。" },
+        { "name": "片尾 ClosingScene", "path": "remotion_studio/src/newsbrief/components/ClosingScene.tsx", "desc": "「节目名 · 播报完毕」，两列回顾格子逐条浮现，最后是感谢语。" }
+      ]
+    },
+    {
+      "title": "图表组件（7 种）",
+      "items": [
+        { "name": "折线走势 trend", "path": "remotion_studio/src/newsbrief/charts/TrendChart.tsx", "desc": "价格、指数等连续变化。线从左往右画出，可加关口参考线和底部小格子。" },
+        { "name": "圆环占比 rings", "path": "remotion_studio/src/newsbrief/charts/RingsChart.tsx", "desc": "份额、比例。1～3 个圆环依次画满到对应百分比。" },
+        { "name": "条形对比 bars", "path": "remotion_studio/src/newsbrief/charts/BarsChart.tsx", "desc": "几个对象比同一个指标。条依次伸出，正负混排时自动红绿区分，可加一条醒目提示。" },
+        { "name": "仪表盘 gauge", "path": "remotion_studio/src/newsbrief/charts/GaugeChart.tsx", "desc": "风险、热度、情绪这类程度。半圆分低中高三段，指针摆到读数。" },
+        { "name": "时间线 timeline", "path": "remotion_studio/src/newsbrief/charts/TimelineChart.tsx", "desc": "先后几步或预测路径。横线延伸，2～4 个节点依次点亮。" },
+        { "name": "中心辐射 hub", "path": "remotion_studio/src/newsbrief/charts/HubChart.tsx", "desc": "一个主体连着几个方向或原因。虚线从中心伸出，节点文字放在胶囊里。" },
+        { "name": "数字格子 stats", "path": "remotion_studio/src/newsbrief/charts/StatsChart.tsx", "desc": "几个并列的数据或事实，人物类也适用。文字长时自动改成一行一条的列表。" },
+        { "name": "图表公用零件 ChartParts", "path": "remotion_studio/src/newsbrief/charts/ChartParts.tsx", "desc": "小数字格子、提示条、图表外框，以及「关键数字不重复」的去重逻辑。" }
+      ]
+    },
+    {
+      "title": "基础工具",
+      "items": [
+        { "name": "动画工具 motion", "path": "remotion_studio/src/newsbrief/motion.ts", "desc": "把帧数换算成 0～1 的进度：内容卡入场、要点依次滑入、图表绘制进度。" },
+        { "name": "时间排布 layout", "path": "remotion_studio/src/newsbrief/layout.ts", "desc": "按配音时间轴算出开场、每条新闻、片尾的起止帧；没有开场白时自动补开场。" },
+        { "name": "参数结构 types", "path": "remotion_studio/src/newsbrief/types.ts", "desc": "props 里每个字段的含义和长度建议，模型填 JSON 时以这里为准。" }
+      ]
+    }
+  ]
+}

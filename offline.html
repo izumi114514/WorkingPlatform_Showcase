@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工作台 · 服务未启动</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #f3f5f9; color: #1f2937; font-family: "Microsoft YaHei UI", "Segoe UI", sans-serif; }
+    .card { background: #fff; border-radius: 16px; padding: 36px 40px; max-width: 460px;
+      box-shadow: 0 8px 30px rgba(31, 41, 55, 0.08); text-align: center; }
+    img { width: 72px; height: 72px; }
+    h1 { font-size: 20px; margin: 16px 0 8px; }
+    p { margin: 8px 0; line-height: 1.7; color: #4b5563; font-size: 14px; }
+    code { background: #eef0f6; border-radius: 6px; padding: 1px 6px; font-size: 13px; }
+    button { margin-top: 18px; border: 0; border-radius: 10px; background: #4f46e5; color: #fff;
+      padding: 10px 22px; font-size: 14px; cursor: pointer; }
+    button:hover { background: #4338ca; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="/icons/app-192.png" alt="" />
+    <h1>工作台服务还没启动</h1>
+    <p>双击桌面上的「工作台」快捷方式（或项目文件夹里的 <code>launcher\启动工作台.vbs</code>），服务启动后这里会自动打开。</p>
+    <p>也可以运行项目文件夹里的 <code>start.bat</code>。</p>
+    <button type="button" onclick="location.reload()">重新连接</button>
+  </div>
+  <script>
+    // 服务启动后自动回到工作台
+    setInterval(function () {
+      fetch('/api/health', { cache: 'no-store' }).then(function (res) { if (res.ok) location.replace('/'); }).catch(function () {});
+    }, 3000);
+  </script>
+</body>
+</html>

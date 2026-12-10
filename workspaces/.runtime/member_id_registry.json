@@ -1,0 +1,234 @@
+{
+  "nextId": 13,
+  "records": {
+    "0000": {
+      "employeeId": "0000",
+      "memberId": "member_owner",
+      "name": "我",
+      "nameHistory": [
+        "我",
+        "本地配音"
+      ],
+      "type": "human",
+      "rank": "manager",
+      "workspaceDir": "我_owner",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796314582042,
+      "updatedAt": 1796928505737,
+      "updatedAtIso": "2026-12-11T03:48:25",
+      "deletedAt": null
+    },
+    "0001": {
+      "employeeId": "0001",
+      "memberId": "member_ai_fast",
+      "name": "大肥鱼",
+      "nameHistory": [
+        "大肥鱼"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "大肥鱼_ai_fast",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796314582067,
+      "updatedAt": 1796928505737,
+      "updatedAtIso": "2026-12-11T03:48:25",
+      "deletedAt": null
+    },
+    "0003": {
+      "employeeId": "0003",
+      "memberId": "member_ee5e9265-d232-4881-89a9-7008e4b557e8",
+      "name": "本地配音piper",
+      "nameHistory": [
+        "配音师傅",
+        "本地配音师傅",
+        "本地配音piper"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "0003_本地配音piper",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796314582085,
+      "updatedAt": 1796928506166,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0004": {
+      "employeeId": "0004",
+      "memberId": "member_42f02661-21bc-4a11-9f23-6e45401ea394",
+      "name": "阿里视频师傅",
+      "nameHistory": [
+        "阿里视频师傅"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "阿里视频师傅_42f02661-21b",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796314582091,
+      "updatedAt": 1796928506006,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0005": {
+      "employeeId": "0005",
+      "memberId": "member_3aea4827-a3b5-49cb-9b5c-d32d68f0f144",
+      "name": "米基哈",
+      "nameHistory": [
+        "测试1",
+        "米基哈"
+      ],
+      "type": "ai",
+      "rank": "manager",
+      "workspaceDir": "0005_米基哈",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796314582120,
+      "updatedAt": 1796928506373,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0002": {
+      "employeeId": "0002",
+      "memberId": "member_ai_research",
+      "name": "哈基美",
+      "nameHistory": [
+        "美工",
+        "哈基美"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "0002_哈基美",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796314582131,
+      "updatedAt": 1796928505777,
+      "updatedAtIso": "2026-12-11T03:48:25",
+      "deletedAt": null
+    },
+    "0006": {
+      "employeeId": "0006",
+      "memberId": "member_e0f11fff-71f7-4411-93d7-37941c221e15",
+      "name": "本地哈基米",
+      "nameHistory": [
+        "哈基米",
+        "本地哈基米"
+      ],
+      "type": "ai",
+      "rank": "manager",
+      "workspaceDir": "0006_本地哈基米",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796314582152,
+      "updatedAt": 1796928506062,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0007": {
+      "employeeId": "0007",
+      "memberId": "member_39bafa0e-fd3d-473c-8d9e-900e1ea143ab",
+      "name": "Remotion制作",
+      "nameHistory": [
+        "Remotion制作"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "0007_Remotion制作",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796391615143,
+      "updatedAt": 1796928506074,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0008": {
+      "employeeId": "0008",
+      "memberId": "member_69b5410f-7977-43db-b002-e4e9aeb2c1b5",
+      "name": "Gemini配音TTS",
+      "nameHistory": [
+        "Gemini配音TTS",
+        "阿里云配音"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "0008_Gemini配音TTS",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796465056927,
+      "updatedAt": 1796928506167,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0009": {
+      "employeeId": "0009",
+      "memberId": "member_03a6f62a-efde-41d3-946e-eb1df84cdd9c",
+      "name": "大肥鱼Pro",
+      "nameHistory": [
+        "大肥鱼Pro"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "0009_大肥鱼Pro",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796475621728,
+      "updatedAt": 1796928506197,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0010": {
+      "employeeId": "0010",
+      "memberId": "member_fc29176b-1935-4ba9-9df2-b59aaac7a9c0",
+      "name": "氢猫",
+      "nameHistory": [
+        "氢猫"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "0010_氢猫",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796556438295,
+      "updatedAt": 1796928506270,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0011": {
+      "employeeId": "0011",
+      "memberId": "member_66f68cd1-266e-4ddb-9cf0-c192704a80ca",
+      "name": "千问配音",
+      "nameHistory": [
+        "千问配音"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "0011_千问配音",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796645990093,
+      "updatedAt": 1796928506202,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    },
+    "0012": {
+      "employeeId": "0012",
+      "memberId": "member_976ba889-a6ca-4a56-bdde-a225974d58b6",
+      "name": "阿里美工Z",
+      "nameHistory": [
+        "阿里美工",
+        "阿里美工Z"
+      ],
+      "type": "ai",
+      "rank": "specialist",
+      "workspaceDir": "0012_阿里美工Z",
+      "status": "active",
+      "filesDeleted": false,
+      "createdAt": 1796743603068,
+      "updatedAt": 1796928506207,
+      "updatedAtIso": "2026-12-11T03:48:26",
+      "deletedAt": null
+    }
+  }
+}

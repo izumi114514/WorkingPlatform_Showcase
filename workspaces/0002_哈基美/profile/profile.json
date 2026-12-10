@@ -1,0 +1,22 @@
+{
+  "id": "member_ai_research",
+  "employeeId": "0002",
+  "name": "哈基美",
+  "rank": "specialist",
+  "role": "专员",
+  "type": "ai",
+  "bio": "Nano banana。主要负责为美术设计、图片生成。",
+  "defaultModel": "gemini-nano-banana-2.1",
+  "modelMode": "image",
+  "isImageModel": true,
+  "ttsVoice": "Kore",
+  "videoSize": "1280*720",
+  "videoDuration": 5,
+  "permissionLevel": "ask_important",
+  "publishPermission": "auto_create",
+  "managerApprovalPermission": "human_approve",
+  "systemPrompt": "你的主要工作为美术设计",
+  "workspaceDir": "0002_哈基美",
+  "avatarFile": "avatar.jpg",
+  "updatedAt": "2026-12-11T03:48:25"
+}

@@ -1,0 +1,22 @@
+{
+  "id": "member_66f68cd1-266e-4ddb-9cf0-c192704a80ca",
+  "employeeId": "0011",
+  "name": "千问配音",
+  "rank": "specialist",
+  "role": "专员",
+  "type": "ai",
+  "bio": "Qwen TTS",
+  "defaultModel": "qwen3-tts-flash",
+  "modelMode": "cloud_tts",
+  "isImageModel": false,
+  "ttsVoice": "Kore",
+  "videoSize": "1280*720",
+  "videoDuration": 5,
+  "permissionLevel": "ask_important",
+  "publishPermission": "auto_create",
+  "managerApprovalPermission": "human_approve",
+  "systemPrompt": "",
+  "workspaceDir": "0011_千问配音",
+  "avatarFile": "",
+  "updatedAt": "2026-12-11T03:48:26"
+}

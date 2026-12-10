@@ -1,0 +1,22 @@
+{
+  "id": "member_976ba889-a6ca-4a56-bdde-a225974d58b6",
+  "employeeId": "0012",
+  "name": "阿里美工Z",
+  "rank": "specialist",
+  "role": "专员",
+  "type": "ai",
+  "bio": "Z image",
+  "defaultModel": "z-image-turbo",
+  "modelMode": "image",
+  "isImageModel": true,
+  "ttsVoice": "Kore",
+  "videoSize": "1280*720",
+  "videoDuration": 5,
+  "permissionLevel": "ask_important",
+  "publishPermission": "auto_create",
+  "managerApprovalPermission": "human_approve",
+  "systemPrompt": "",
+  "workspaceDir": "0012_阿里美工Z",
+  "avatarFile": "",
+  "updatedAt": "2026-12-11T03:48:26"
+}

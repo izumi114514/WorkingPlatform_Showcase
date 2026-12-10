@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- 浏览器标签页图标：与顶栏左上角的工作台图标一致（紫色圆角底 + 四个方格） -->
+  <rect width="32" height="32" rx="8" fill="#4f46e5"/>
+  <g fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linejoin="round" transform="translate(6.4 6.4) scale(0.8)">
+    <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+    <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+    <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+    <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+  </g>
+</svg>
