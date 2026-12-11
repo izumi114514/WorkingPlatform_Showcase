@@ -12233,3 +12233,219 @@ a.hist-source-name:hover {
     padding: 14px 16px 16px;
   }
 }
+
+/* ==================== v0.50.4 数据表盘：布伦特原油（价格 + 1 天 / 7 天 / 30 天折线图） ==================== */
+.market-brent-body {
+  display: grid;
+  grid-template-columns: minmax(210px, 250px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.market-brent-body[hidden] {
+  display: none;
+}
+
+.market-gold-card.market-brent-summary {
+  border-top: 3px solid #475569;
+  gap: 8px;
+}
+
+.market-brent-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 0;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.market-brent-stat {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+}
+
+.market-brent-stat dt {
+  color: var(--text-muted);
+}
+
+.market-brent-stat dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 折线图：绘图区右边留出价格刻度、底部留出时间刻度 */
+.market-brent-chart {
+  position: relative;
+  min-height: 200px;
+  padding: 12px 58px 26px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  --brent-line: var(--text-muted);
+  --brent-fill: rgba(100, 116, 139, 0.12);
+}
+
+/* 和黄金一致：红涨绿跌 */
+.market-brent-chart.is-up {
+  --brent-line: var(--prio-red);
+  --brent-fill: rgba(239, 68, 68, 0.12);
+}
+
+.market-brent-chart.is-down {
+  --brent-line: var(--accent-done);
+  --brent-fill: rgba(16, 185, 129, 0.12);
+}
+
+.market-brent-plot {
+  position: absolute;
+  top: 12px;
+  right: 58px;
+  bottom: 26px;
+  left: 12px;
+  cursor: crosshair;
+}
+
+.market-brent-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.market-brent-grid {
+  stroke: var(--border-subtle);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.market-brent-base {
+  stroke: var(--border-strong);
+  stroke-width: 1;
+  stroke-dasharray: 4 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.market-brent-area {
+  fill: var(--brent-fill);
+  stroke: none;
+}
+
+.market-brent-line {
+  fill: none;
+  stroke: var(--brent-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.market-brent-yaxis {
+  position: absolute;
+  top: 12px;
+  right: 0;
+  bottom: 26px;
+  width: 54px;
+  pointer-events: none;
+}
+
+.market-brent-yaxis span,
+.market-brent-xaxis span {
+  position: absolute;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.market-brent-yaxis span {
+  left: 6px;
+  transform: translateY(-50%);
+}
+
+.market-brent-xaxis {
+  position: absolute;
+  right: 58px;
+  bottom: 4px;
+  left: 12px;
+  height: 18px;
+  pointer-events: none;
+}
+
+.market-brent-xaxis span {
+  transform: translateX(-50%);
+}
+
+.market-brent-xaxis span.is-start {
+  transform: none;
+}
+
+.market-brent-xaxis span.is-end {
+  transform: translateX(-100%);
+}
+
+.market-brent-cross {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed var(--border-strong);
+  pointer-events: none;
+}
+
+.market-brent-dot {
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--bg-surface);
+  border-radius: 50%;
+  background: var(--brent-line);
+  box-shadow: 0 0 0 1px var(--brent-line);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.market-brent-tip {
+  position: absolute;
+  top: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm, 0 2px 8px rgba(15, 23, 42, 0.12));
+  font-size: 12px;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  transform: translateX(8px);
+  pointer-events: none;
+}
+
+.market-brent-tip.is-flip {
+  transform: translateX(calc(-100% - 8px));
+}
+
+.market-brent-cross[hidden],
+.market-brent-dot[hidden],
+.market-brent-tip[hidden] {
+  display: none;
+}
+
+.market-brent-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 160px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 940px) {
+  .market-brent-body {
+    grid-template-columns: 1fr;
+  }
+}

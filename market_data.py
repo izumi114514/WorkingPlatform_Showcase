@@ -6,7 +6,8 @@
 1. 汇率：中日（CNY/JPY）、中美（CNY/USD）、美日（USD/JPY）
 2. 美联储今日十年期国债基准利率：盘中实时 10Y 美债收益率（^TNX）+ 美联储 FRED 官方 DGS10（兜底美国财政部官方曲线）
 3. 今日黄金价格：国际美元金价（USD/盎司）与人民币金价（CNY/克，附上海金参考）
-4. Nasdaq 科技七姐妹股价：最新价，以及最近 1 天 / 7 天 / 30 天的涨跌与走势
+4. 布伦特原油价格（USD/桶）：最新价，以及最近 1 天 / 7 天 / 30 天的涨跌与价格走势
+5. Nasdaq 科技七姐妹股价：最新价，以及最近 1 天 / 7 天 / 30 天的涨跌与走势
 
 所有数据严格来自公开权威数据源，采用多源容错回退；严禁编造虚假数据。
 """
@@ -848,6 +849,156 @@ def fetch_nasdaq_data():
         "quoteTime": _format_unix_local(latest_ts) if latest_ts else "",
     }
 
+# -------------------- 布伦特原油（ICE Brent 期货 BZ=F） --------------------
+
+BRENT_SYMBOL = "BZ=F"
+BRENT_CHART_MAX_POINTS = 120
+# 每个区间用的行情粒度：1 天看 5 分钟线，7 天看小时线，30 天看日线（Yahoo 取数范围要比区间长，留出找基准价的余量）
+BRENT_PERIOD_SPECS = (
+    ("1d", "1d", "5m", 0),
+    ("7d", "1mo", "60m", 7),
+    ("30d", "3mo", "1d", 30),
+)
+
+
+def _fetch_yahoo_chart_points(symbol, range_str, interval):
+    """Yahoo Finance v8 chart 的价格序列（spark 接口不通时的备用），返回和 _fetch_yahoo_spark 单项同样的结构。"""
+    encoded = urllib.parse.quote(symbol, safe="")
+    url = f"https://query2.finance.yahoo.com/v8/finance/chart/{encoded}?interval={interval}&range={range_str}"
+    data = _http_get_json(url, headers={"Accept": "application/json"})
+    result_list = ((data or {}).get("chart") or {}).get("result") or []
+    if not result_list or not isinstance(result_list[0], dict):
+        raise ValueError(f"Yahoo Finance 未返回 {symbol} 数据")
+    item = result_list[0]
+    stamps = item.get("timestamp") or []
+    closes = (((item.get("indicators") or {}).get("quote") or [{}])[0].get("close")) or []
+    points = []
+    for ts, close in zip(stamps, closes):
+        val = _safe_float(close)
+        if val is not None and val > 0:
+            points.append((int(ts), val))
+    return {"meta": item.get("meta") or {}, "points": points}
+
+
+def _fetch_brent_series(range_str, interval):
+    """先用 spark 接口，拿不到再用 chart 接口；返回 (序列, 报错说明)。"""
+    errors = []
+    try:
+        item = _fetch_yahoo_spark([BRENT_SYMBOL], range_str, interval).get(BRENT_SYMBOL)
+        if item and item.get("points"):
+            return item, ""
+        errors.append("spark 无数据")
+    except Exception as exc:
+        errors.append(f"spark：{exc}")
+    try:
+        item = _fetch_yahoo_chart_points(BRENT_SYMBOL, range_str, interval)
+        if item.get("points"):
+            return item, ""
+        errors.append("chart 无数据")
+    except Exception as exc:
+        errors.append(f"chart：{exc}")
+    return None, "；".join(errors)
+
+
+def _build_chart_period(base, price, points):
+    """折线图用的区间数据：points 是 [(时间戳秒, 价格)]，最后一个点已是最新价。"""
+    if base is None or base <= 0 or price is None or len(points) < 2:
+        return None
+    sampled = _downsample(points, BRENT_CHART_MAX_POINTS)
+    if sampled[-1] != points[-1]:
+        sampled[-1] = points[-1]
+    values = [val for _, val in points]
+    change = price - base
+    return {
+        "base": round(base, 4),
+        "change": round(change, 4),
+        "changePct": round(change / base * 100, 4),
+        "high": round(max(values), 4),
+        "low": round(min(values), 4),
+        "points": [[int(ts), round(val, 4)] for ts, val in sampled],
+    }
+
+
+def _brent_period(key, days, item, price, market_time, prev_close):
+    points = list(item.get("points") or [])
+    if not points:
+        return None
+    if market_time and market_time > points[-1][0]:
+        points.append((market_time, price))
+    else:
+        points[-1] = (points[-1][0], price)
+    if key == "1d":
+        # 和上一交易日收盘比，走势只看当前交易时段
+        start = ((((item.get("meta") or {}).get("currentTradingPeriod") or {}).get("regular") or {}).get("start"))
+        start = int(_safe_float(start) or 0)
+        if start:
+            today = [p for p in points if p[0] >= start]
+            if len(today) >= 2:
+                points = today
+        return _build_chart_period(prev_close, price, points)
+    # 7 天 / 30 天：和 N 个自然日前最近一个报价比，走势从那个点开始
+    cutoff = points[-1][0] - days * 86400
+    idx = None
+    for k in range(len(points) - 1, -1, -1):
+        if points[k][0] <= cutoff:
+            idx = k
+            break
+    if idx is None:
+        return None
+    return _build_chart_period(points[idx][1], price, points[idx:])
+
+
+def fetch_brent_data():
+    """布伦特原油：最新价（USD/桶）；1 天和上一交易日收盘比，7 天 / 30 天和 N 天前的报价比，并给出对应区间的价格折线。"""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(BRENT_PERIOD_SPECS)) as pool:
+        futures = {key: pool.submit(_fetch_brent_series, rng, interval)
+                   for key, rng, interval, _ in BRENT_PERIOD_SPECS}
+        fetched = {key: fut.result() for key, fut in futures.items()}
+
+    errors = [err for _, err in fetched.values() if err]
+    items = {key: item for key, (item, _) in fetched.items() if item}
+    if not items:
+        return {"ok": False, "error": "布伦特原油行情暂时无法获取：" + " | ".join(errors)}
+
+    # 最新价、昨收、报价时间以 1 天的数据为准，没有时用其它区间的
+    meta = {}
+    for key, _, _, _ in BRENT_PERIOD_SPECS:
+        if key in items and _safe_float((items[key].get("meta") or {}).get("regularMarketPrice")):
+            meta = items[key]["meta"]
+            break
+    price = _safe_float(meta.get("regularMarketPrice"))
+    if price is None:
+        latest = max((item["points"][-1] for item in items.values()), key=lambda p: p[0])
+        price = latest[1]
+    if price is None or price <= 0:
+        return {"ok": False, "error": "布伦特原油行情暂时无法获取：数据源没有返回有效价格"}
+    market_time = int(_safe_float(meta.get("regularMarketTime")) or 0)
+    prev_close = _safe_float(meta.get("previousClose"))
+    if prev_close is None and "1d" in items:
+        prev_close = _safe_float((items["1d"].get("meta") or {}).get("chartPreviousClose"))
+
+    periods = {}
+    for key, _, _, days in BRENT_PERIOD_SPECS:
+        if key in items:
+            period = _brent_period(key, days, items[key], price, market_time, prev_close)
+            if period:
+                periods[key] = period
+
+    return {
+        "ok": True,
+        "symbol": BRENT_SYMBOL,
+        "name": "布伦特原油期货",
+        "unit": "USD / 桶",
+        "price": round(price, 4),
+        "prevClose": round(prev_close, 4) if prev_close else None,
+        "currency": meta.get("currency") or "USD",
+        "marketState": _market_state(meta, time.time()),
+        "periods": periods,
+        "source": "Yahoo Finance（ICE 布伦特原油期货 BZ=F）",
+        "quoteTime": _format_unix_local(market_time) if market_time else "",
+    }
+
+
 # -------------------- 聚合拉取 + 5 分钟缓存 --------------------
 
 
@@ -857,15 +1008,17 @@ def _build_fresh_snapshot(previous_snapshot=None):
     now_str = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
     # 并行抓取 FX、US10Y 与联邦基金利率（Gold 换算 RMB 价复用最新 FX 汇率）
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as pool:
         f_fx = pool.submit(fetch_fx_data)
         f_us10y = pool.submit(fetch_us10y_data)
         f_fed = pool.submit(fetch_fed_funds_data)
         f_nasdaq = pool.submit(fetch_nasdaq_data)
+        f_brent = pool.submit(fetch_brent_data)
         fx_res = f_fx.result()
         us10y_res = f_us10y.result()
         fed_res = f_fed.result()
         nasdaq_res = f_nasdaq.result()
+        brent_res = f_brent.result()
 
     usd_to_cny = fx_res.get("usdToCny") if fx_res.get("ok") else ((prev.get("fx") or {}).get("usdToCny"))
     gold_res = fetch_gold_data(usd_to_cny=usd_to_cny)
@@ -891,10 +1044,11 @@ def _build_fresh_snapshot(previous_snapshot=None):
     fed_final = _merge_stale(fed_res, "fedFunds")
     gold_final = _merge_stale(gold_res, "gold")
     nasdaq_final = _merge_stale(nasdaq_res, "nasdaq")
+    brent_final = _merge_stale(brent_res, "brent")
 
     any_ok = bool(
         fx_final.get("ok") or us10y_final.get("ok") or fed_final.get("ok")
-        or gold_final.get("ok") or nasdaq_final.get("ok")
+        or gold_final.get("ok") or nasdaq_final.get("ok") or brent_final.get("ok")
     )
     return {
         "ok": True,
@@ -907,8 +1061,19 @@ def _build_fresh_snapshot(previous_snapshot=None):
         "us10y": us10y_final,
         "fedFunds": fed_final,
         "gold": gold_final,
+        "brent": brent_final,
         "nasdaq": nasdaq_final,
     }
+
+
+def _cache_is_fresh(snapshot, now_ms):
+    """缓存 5 分钟内有效；旧版本留下的快照缺少后来加的板块（七姐妹、布伦特原油）时视为过期，重新拉取。"""
+    if not snapshot or not snapshot.get("anyDataOk"):
+        return False
+    if not isinstance(snapshot.get("nasdaq"), dict) or not isinstance(snapshot.get("brent"), dict):
+        return False
+    age_sec = (now_ms - int(snapshot.get("updatedAt") or 0)) / 1000.0
+    return 0 <= age_sec < REFRESH_INTERVAL_SECONDS
 
 
 def get_market_dashboard(force=False):
@@ -918,20 +1083,16 @@ def get_market_dashboard(force=False):
 
     if not force:
         with _CACHE_LOCK:
-            if _cached_snapshot and _cached_snapshot.get("anyDataOk") and isinstance(_cached_snapshot.get("nasdaq"), dict):
-                age_sec = (now_ms - int(_cached_snapshot.get("updatedAt") or 0)) / 1000.0
-                if 0 <= age_sec < REFRESH_INTERVAL_SECONDS:
-                    return json.loads(json.dumps(_cached_snapshot))
+            if _cache_is_fresh(_cached_snapshot, now_ms):
+                return json.loads(json.dumps(_cached_snapshot))
 
     with _FETCH_LOCK:
         # 拿到刷新锁后再 double-check 一次缓存，防止并发请求重复打上游
         now_ms = int(time.time() * 1000)
         if not force:
             with _CACHE_LOCK:
-                if _cached_snapshot and _cached_snapshot.get("anyDataOk") and isinstance(_cached_snapshot.get("nasdaq"), dict):
-                    age_sec = (now_ms - int(_cached_snapshot.get("updatedAt") or 0)) / 1000.0
-                    if 0 <= age_sec < REFRESH_INTERVAL_SECONDS:
-                        return json.loads(json.dumps(_cached_snapshot))
+                if _cache_is_fresh(_cached_snapshot, now_ms):
+                    return json.loads(json.dumps(_cached_snapshot))
                 prev_snap = json.loads(json.dumps(_cached_snapshot)) if _cached_snapshot else None
         else:
             with _CACHE_LOCK:
@@ -956,7 +1117,8 @@ def market_daemon_loop():
             fed_ok = "✓" if (snap.get("fedFunds") or {}).get("ok") else "✕"
             gold_ok = "✓" if (snap.get("gold") or {}).get("ok") else "✕"
             nasdaq_ok = "✓" if (snap.get("nasdaq") or {}).get("ok") else "✕"
-            print(f"[数据表盘刷新] {snap.get('updatedAtText')} · 汇率:{fx_ok} · 美债10Y:{us10y_ok} · 联邦基金:{fed_ok} · 黄金:{gold_ok} · 七姐妹:{nasdaq_ok}")
+            brent_ok = "✓" if (snap.get("brent") or {}).get("ok") else "✕"
+            print(f"[数据表盘刷新] {snap.get('updatedAtText')} · 汇率:{fx_ok} · 美债10Y:{us10y_ok} · 联邦基金:{fed_ok} · 黄金:{gold_ok} · 布伦特:{brent_ok} · 七姐妹:{nasdaq_ok}")
         except Exception as exc:
             print(f"[数据表盘刷新异常] {exc}")
         time.sleep(REFRESH_INTERVAL_SECONDS)

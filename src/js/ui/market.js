@@ -720,6 +720,234 @@
     foot.textContent = '1 天：和上一交易日收盘价比，走势为当天行情；7 天 / 30 天：和 7 / 30 天前最近一个交易日的收盘价比，走势为每日收盘价。按美股习惯绿涨红跌，价格单位美元。';
   }
 
+  // -------------------- 布伦特原油（价格 + 1 天 / 7 天 / 30 天折线图） --------------------
+  const BRENT_RANGE_KEY = 'workbench_market_brent_range_v1';
+  const BRENT_RANGES = {
+    '1d': { label: '1 天', basis: '较上一交易日收盘' },
+    '7d': { label: '7 天', basis: '较 7 天前' },
+    '30d': { label: '30 天', basis: '较 30 天前' },
+  };
+  let brentRange = (function () {
+    try {
+      const saved = global.localStorage.getItem(BRENT_RANGE_KEY);
+      if (BRENT_RANGES[saved]) return saved;
+    } catch (e) {}
+    return '1d';
+  })();
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+
+  // 时间按本机时区显示；1 天只看时分，7 天带日期和时分，30 天只看日期
+  function formatBrentTime(tsSec, rangeKey, forAxis) {
+    const d = new Date(tsSec * 1000);
+    const hm = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+    const md = pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+    if (rangeKey === '1d') return hm;
+    if (rangeKey === '30d' || forAxis) return md;
+    return md + ' ' + hm;
+  }
+
+  function brentEl(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  // 价格折线图：线和面积用拉伸的 SVG 画，坐标文字和悬停提示用 HTML 叠在上面（不会被拉伸变形）
+  function drawBrentChart(container, period, rangeKey, cls) {
+    container.textContent = '';
+    container.className = 'market-brent-chart' + (cls ? ' ' + cls : '');
+    const pts = period && Array.isArray(period.points) ? period.points.filter(function (p) {
+      return Array.isArray(p) && typeof p[1] === 'number' && Number.isFinite(p[1]);
+    }) : [];
+    if (pts.length < 2) {
+      container.appendChild(brentEl('div', 'market-brent-empty', '这个区间暂无走势数据'));
+      return;
+    }
+    const NS = 'http://www.w3.org/2000/svg';
+    const values = pts.map(function (p) { return p[1]; });
+    let min = Math.min.apply(null, values.concat([period.base]));
+    let max = Math.max.apply(null, values.concat([period.base]));
+    if (max - min < 1e-9) { max += 1; min -= 1; }
+    const margin = (max - min) * 0.08;
+    min -= margin;
+    max += margin;
+    const xPct = function (i) { return (i / (pts.length - 1)) * 100; };
+    const yPct = function (v) { return (1 - (v - min) / (max - min)) * 100; };
+
+    const plot = brentEl('div', 'market-brent-plot');
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 100 100');
+    svg.setAttribute('preserveAspectRatio', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+    [0, 50, 100].forEach(function (y) {
+      const grid = document.createElementNS(NS, 'line');
+      grid.setAttribute('x1', '0');
+      grid.setAttribute('x2', '100');
+      grid.setAttribute('y1', String(y));
+      grid.setAttribute('y2', String(y));
+      grid.setAttribute('class', 'market-brent-grid');
+      svg.appendChild(grid);
+    });
+    const coords = pts.map(function (p, i) { return xPct(i).toFixed(2) + ',' + yPct(p[1]).toFixed(2); });
+    const area = document.createElementNS(NS, 'polygon');
+    area.setAttribute('points', coords.join(' ') + ' 100,100 0,100');
+    area.setAttribute('class', 'market-brent-area');
+    svg.appendChild(area);
+    const baseLine = document.createElementNS(NS, 'line');
+    baseLine.setAttribute('x1', '0');
+    baseLine.setAttribute('x2', '100');
+    baseLine.setAttribute('y1', yPct(period.base).toFixed(2));
+    baseLine.setAttribute('y2', yPct(period.base).toFixed(2));
+    baseLine.setAttribute('class', 'market-brent-base');
+    svg.appendChild(baseLine);
+    const line = document.createElementNS(NS, 'polyline');
+    line.setAttribute('points', coords.join(' '));
+    line.setAttribute('class', 'market-brent-line');
+    svg.appendChild(line);
+    plot.appendChild(svg);
+
+    // 右侧价格刻度：上、中、下三档
+    const yAxis = brentEl('div', 'market-brent-yaxis');
+    [max, (max + min) / 2, min].forEach(function (v, i) {
+      const tick = brentEl('span', '', formatMarketMoney(v, 2));
+      tick.style.top = (i * 50) + '%';
+      yAxis.appendChild(tick);
+    });
+    // 底部时间刻度：起点、中间、终点
+    const xAxis = brentEl('div', 'market-brent-xaxis');
+    [0, Math.floor((pts.length - 1) / 2), pts.length - 1].forEach(function (idx, i) {
+      const tick = brentEl('span', '', formatBrentTime(pts[idx][0], rangeKey, true));
+      tick.style.left = xPct(idx) + '%';
+      tick.className = i === 0 ? 'is-start' : (i === 2 ? 'is-end' : '');
+      xAxis.appendChild(tick);
+    });
+
+    // 悬停：竖线 + 圆点 + 提示（时间、价格、相对基准的涨跌）
+    const cross = brentEl('div', 'market-brent-cross');
+    const dot = brentEl('div', 'market-brent-dot');
+    const tip = brentEl('div', 'market-brent-tip');
+    cross.hidden = true;
+    dot.hidden = true;
+    tip.hidden = true;
+    plot.append(cross, dot, tip);
+    plot.addEventListener('mousemove', function (e) {
+      const rect = plot.getBoundingClientRect();
+      if (!rect.width) return;
+      const frac = Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width));
+      const i = Math.round(frac * (pts.length - 1));
+      const x = xPct(i);
+      const y = yPct(pts[i][1]);
+      const diff = pts[i][1] - period.base;
+      cross.style.left = x + '%';
+      dot.style.left = x + '%';
+      dot.style.top = y + '%';
+      tip.textContent = formatBrentTime(pts[i][0], rangeKey, false) + ' · $' + formatMarketMoney(pts[i][1], 2) +
+        '（' + (diff >= 0 ? '+' : '') + (diff / period.base * 100).toFixed(2) + '%）';
+      tip.style.left = x + '%';
+      tip.classList.toggle('is-flip', x > 60);
+      cross.hidden = false;
+      dot.hidden = false;
+      tip.hidden = false;
+    });
+    plot.addEventListener('mouseleave', function () {
+      cross.hidden = true;
+      dot.hidden = true;
+      tip.hidden = true;
+    });
+
+    container.append(plot, yAxis, xAxis);
+    container.setAttribute('aria-label', '布伦特原油价格折线图（' + BRENT_RANGES[rangeKey].label + '）：从 $' +
+      formatMarketMoney(pts[0][1], 2) + ' 到 $' + formatMarketMoney(pts[pts.length - 1][1], 2));
+  }
+
+  function renderMarketBrent(brent) {
+    const body = document.getElementById('marketBrentBody');
+    if (!body) return;
+    const meta = document.getElementById('marketBrentMeta');
+    const badge = document.getElementById('marketBrentBadge');
+    const errorEl = document.getElementById('marketBrentError');
+    const priceEl = document.getElementById('marketBrentPrice');
+    const changeEl = document.getElementById('marketBrentChange');
+    const basisEl = document.getElementById('marketBrentBasis');
+    const statsEl = document.getElementById('marketBrentStats');
+    const chart = document.getElementById('marketBrentChart');
+    const foot = document.getElementById('marketBrentFoot');
+    document.querySelectorAll('#marketBrentRangePicker [data-brent-range]').forEach(function (btn) {
+      const active = btn.dataset.brentRange === brentRange;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', active ? 'true' : 'false');
+    });
+    if (brent === undefined) return; // 还没拿到行情，只同步区间按钮
+
+    if (!brent || !brent.ok) {
+      meta.textContent = '暂无可用原油价格';
+      badge.hidden = true;
+      errorEl.hidden = false;
+      errorEl.textContent = (brent && brent.error) || '暂时无法获取布伦特原油价格。';
+      body.hidden = true;
+      foot.textContent = '';
+      return;
+    }
+    body.hidden = false;
+    if (brent.stale && brent.staleError) {
+      errorEl.hidden = false;
+      errorEl.textContent = '本轮抓取暂未连通，暂显示上次缓存（' + brent.staleError + '）';
+    } else {
+      errorEl.hidden = true;
+    }
+    const metaParts = [];
+    if (brent.source) metaParts.push('来源：' + brent.source);
+    if (brent.quoteTime) metaParts.push('报价时间：' + brent.quoteTime);
+    meta.textContent = metaParts.join(' · ');
+    badge.hidden = false;
+    if (brent.stale) {
+      badge.className = 'market-tag-pill is-stale';
+      badge.textContent = '缓存数据';
+    } else {
+      badge.className = 'market-tag-pill' + (brent.marketState === 'open' ? ' is-open' : ' is-closed');
+      badge.textContent = brent.marketState === 'open' ? '交易中' : '已收盘';
+    }
+
+    const range = BRENT_RANGES[brentRange];
+    const period = (brent.periods || {})[brentRange];
+    const pct = period ? period.changePct : null;
+    const cls = trendClass(pct);
+    priceEl.textContent = typeof brent.price === 'number' ? '$' + formatMarketMoney(brent.price, 2) : '--';
+    if (period) {
+      changeEl.hidden = false;
+      changeEl.className = 'market-delta-pill ' + cls;
+      changeEl.textContent = (period.change >= 0 ? '+' : '') + period.change.toFixed(2) + ' / ' +
+        (pct >= 0 ? '+' : '') + pct.toFixed(2) + '%';
+      basisEl.textContent = range.label + '涨跌：' + range.basis + '（$' + formatMarketMoney(period.base, 2) + '）';
+    } else {
+      changeEl.hidden = true;
+      basisEl.textContent = range.label + '区间暂无数据';
+    }
+
+    statsEl.textContent = '';
+    const stats = [];
+    if (period) {
+      stats.push(['区间最高', '$' + formatMarketMoney(period.high, 2)]);
+      stats.push(['区间最低', '$' + formatMarketMoney(period.low, 2)]);
+    }
+    if (typeof brent.prevClose === 'number') stats.push(['上一交易日收盘', '$' + formatMarketMoney(brent.prevClose, 2)]);
+    stats.forEach(function (pair) {
+      const row = brentEl('div', 'market-brent-stat');
+      row.append(brentEl('dt', '', pair[0]), brentEl('dd', '', pair[1]));
+      statsEl.appendChild(row);
+    });
+
+    drawBrentChart(chart, period, brentRange, cls);
+    foot.textContent = '1 天：和上一交易日收盘价比，走势为当前交易时段的 5 分钟行情；7 天：和 7 天前的报价比，走势为每小时价格；30 天：和 30 天前的收盘价比，走势为每日收盘价。虚线为对比基准，红涨绿跌，单位美元 / 桶。';
+  }
+
+  // 本地服务还是旧版本时行情里没有布伦特原油，提示重启服务
+  function brentSection(data) {
+    return data.brent || { ok: false, error: '本地服务还是旧版本，没有这一栏的数据。关掉黑窗口、重新双击 start.bat 后刷新页面即可。' };
+  }
+
   function renderMarketDashboard(data) {
     if (!data) return;
     if (els.marketOfflineBanner) els.marketOfflineBanner.hidden = true;
@@ -733,6 +961,7 @@
     renderMarketUs10y(data.us10y);
     renderMarketFedFunds(data.fedFunds);
     renderMarketGold(data.gold);
+    renderMarketBrent(brentSection(data));
     renderMarketNasdaq(nasdaqSection(data));
   }
 
@@ -791,6 +1020,17 @@
       btn.addEventListener('click', function () { toggleMarketBlock(btn.dataset.marketCollapse); });
     });
     applyMarketCollapse();
+
+    const brentPicker = document.getElementById('marketBrentRangePicker');
+    if (brentPicker) {
+      brentPicker.addEventListener('click', function (e) {
+        const btn = e.target.closest('[data-brent-range]');
+        if (!btn || !BRENT_RANGES[btn.dataset.brentRange]) return;
+        brentRange = btn.dataset.brentRange;
+        try { global.localStorage.setItem(BRENT_RANGE_KEY, brentRange); } catch (err) {}
+        renderMarketBrent(S.marketDataCache ? brentSection(S.marketDataCache) : undefined);
+      });
+    }
 
     const rangePicker = document.getElementById('marketNasdaqRangePicker');
     if (rangePicker) {

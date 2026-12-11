@@ -5,6 +5,23 @@
 ---
 
 
+## [v0.50.4] - 2026-12-12（数据表盘新增布伦特原油价格栏）
+
+**修改者：Claude**
+
+- **取数（`market_data.py`）**：新增 `fetch_brent_data()`，从 Yahoo Finance 取 ICE 布伦特原油期货 `BZ=F`：最新价（美元 / 桶）、上一交易日收盘，以及 1 天（5 分钟线，较上一交易日收盘）、7 天（小时线，较 7 天前）、30 天（日线，较 30 天前）的涨跌、区间最高 / 最低和最多 120 个点的价格折线；spark 接口不通时改用 chart 接口。并入 5 分钟缓存和「2 小时内沿用旧数据」规则；旧版本缓存里没有这一块时直接重新拉取（`_cache_is_fresh()`）。
+- **页面（`index.html`、`src/js/ui/market.js`、`src/styles/main.css`）**：「小工具 → 数据表盘」在黄金和 Nasdaq 七姐妹之间新增「🛢️ 布伦特原油价格」，标题栏有交易状态、「1 天 / 7 天 / 30 天」切换（记在 `workbench_market_brent_range_v1`）和折叠按钮。左侧是最新价、区间涨跌、区间最高 / 最低和上一交易日收盘；右侧是价格折线图（虚线为对比基准，右侧价格刻度、底部时间刻度，悬停显示该点时间、价格和相对基准的涨跌），按黄金的习惯红涨绿跌；窄屏时上下排列。
+- **验证**：新增 `tests/test_market_brent.py` 4 项（三个区间的基准和折线、spark 不通改用 chart、全部不通时报错、旧缓存缺这一块时重新拉取）；Python 单测 175 项、Node 单测 39 项全部通过。实际拉取 `BZ=F` 成功，浏览器里检查了三个区间的切换、折线和悬停提示。
+- **生效**：需要重启本地服务（关掉黑窗口、重新双击 `start.bat`）后刷新页面；没重启时这一栏提示本地服务是旧版本。
+
+### 涉及文件
+
+- `market_data.py`、`index.html`、`src/js/ui/market.js`、`src/styles/main.css`
+- `tests/test_market_brent.py`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+
 ## [v0.50.3] - 2026-12-10（任务组从断点重新执行：勾选要重跑的步骤，保留中间步骤）
 
 **修改者：Claude**

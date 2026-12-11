@@ -15,7 +15,7 @@
       window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
     }
   </script>
-  <link rel="stylesheet" href="src/styles/main.css?v=05003" />
+  <link rel="stylesheet" href="src/styles/main.css?v=05004" />
   <script defer src="src/js/task-inputs.js?v=02863"></script>
   <!-- account.js 要在所有发请求的脚本之前：它给发往本地服务的请求带上账号名 -->
   <script defer src="src/js/account.js?v=05001"></script>
@@ -28,7 +28,7 @@
   <script defer src="src/js/ui/core.js?v=05000"></script>
   <script defer src="src/js/ui/dashboard.js?v=05001"></script>
   <script defer src="src/js/ui/tools.js?v=04996"></script>
-  <script defer src="src/js/ui/market.js?v=04911"></script>
+  <script defer src="src/js/ui/market.js?v=05004"></script>
   <script defer src="src/js/ui/board.js?v=05000"></script>
   <script defer src="src/js/ui/members.js?v=04701"></script>
   <script defer src="src/js/ui/project-library.js?v=04951"></script>
@@ -900,7 +900,45 @@
                   </div>
                 </section>
 
-                <!-- 第 4 行：Nasdaq 科技七姐妹（最近 1 天 / 7 天 / 30 天切换） -->
+                <!-- 第 4 行：布伦特原油价格（最近 1 天 / 7 天 / 30 天切换，带价格折线图） -->
+                <section class="market-panel market-panel-brent" data-market-block="brent" aria-label="布伦特原油价格">
+                  <div class="market-panel-head">
+                    <div class="market-panel-title-wrap">
+                      <h3 class="market-panel-title">🛢️ 布伦特原油价格</h3>
+                      <span id="marketBrentMeta" class="market-panel-meta">等待数据加载…</span>
+                    </div>
+                    <div class="market-panel-actions">
+                      <span id="marketBrentBadge" class="market-tag-pill" hidden></span>
+                      <div id="marketBrentRangePicker" class="segmented-picker" role="radiogroup" aria-label="布伦特原油区间">
+                        <button type="button" class="seg-btn active" data-brent-range="1d">1 天</button>
+                        <button type="button" class="seg-btn" data-brent-range="7d">7 天</button>
+                        <button type="button" class="seg-btn" data-brent-range="30d">30 天</button>
+                      </div>
+                      <button type="button" class="module-collapse-btn market-collapse-btn" data-market-collapse="brent" aria-expanded="true" title="折叠或展开布伦特原油" aria-label="折叠或展开布伦特原油">
+                        <svg class="module-collapse-tri" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 3.6L6 8.4L10 3.6H2Z" fill="currentColor"></path></svg>
+                      </button>
+                    </div>
+                  </div>
+                  <div id="marketBrentError" class="market-panel-error" hidden></div>
+                  <div id="marketBrentBody" class="market-brent-body">
+                    <div class="market-gold-card market-brent-summary">
+                      <div class="market-gold-label-row">
+                        <span class="market-gold-label">最新价</span>
+                        <span class="market-gold-unit">USD / 桶</span>
+                      </div>
+                      <div class="market-gold-price-row">
+                        <strong id="marketBrentPrice" class="market-gold-num">--</strong>
+                        <span id="marketBrentChange" class="market-delta-pill" hidden></span>
+                      </div>
+                      <p id="marketBrentBasis" class="market-gold-sub"></p>
+                      <dl id="marketBrentStats" class="market-brent-stats"></dl>
+                    </div>
+                    <div id="marketBrentChart" class="market-brent-chart" role="img" aria-label="布伦特原油价格折线图"></div>
+                  </div>
+                  <p id="marketBrentFoot" class="market-stock-foot"></p>
+                </section>
+
+                <!-- 第 5 行：Nasdaq 科技七姐妹（最近 1 天 / 7 天 / 30 天切换） -->
                 <section class="market-panel market-panel-nasdaq" data-market-block="nasdaq" aria-label="Nasdaq 科技七姐妹">
                   <div class="market-panel-head">
                     <div class="market-panel-title-wrap">
