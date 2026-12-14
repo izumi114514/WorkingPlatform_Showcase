@@ -1,9 +1,8 @@
 (function (global) {
   'use strict';
 
-  // 后台任务结算：把 server.py 后台任务的进度和结果写回任务卡片。
-  // 只由本地服务通过 server_ops.cjs 调用（浏览器关着也能推进），与浏览器共用 store.js 的业务规则。
-  // 这里不碰界面：返回的 outcome 只用于服务端日志。
+  // 本地服务负责后台任务的调度与结算。浏览器仅为直连结果调用 settleDirectResult。
+  // 两个入口共用 applyResult 处理审批、报错、质检和交付，界面只展示结果。
 
   const Workbench = (global.Workbench = global.Workbench || {});
 
@@ -20,12 +19,52 @@
       null;
   }
 
+  // 「YYYY-MM-DD HH:MM」或单次定时的毫秒时间 → 毫秒时间；看不懂返回 0
+  function slotTime(slot) {
+    const m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})$/.exec(slot);
+    return m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5]).getTime() : (Number(slot) || 0);
+  }
+
+  // 这个计划槽位现在还能不能派发。扫描到期和真正派发之间，负责人可能已经手动执行、改期、取消计划或换人，
+  // 所以登记执行记录的同一次操作里要按最新卡片再判断一次；数据冲突重试时也会重新判断
+  function canDispatchSlot(task, slot, memberId) {
+    const S = Workbench.STATUS;
+    const plan = task && task.schedule;
+    const at = slotTime(String(slot || ''));
+    if (task && task.cyclePending) {
+      return at > 0 && task.plannedAt === at && !task.cycleClosed &&
+        (memberId === undefined || (task.assigneeId || '') === (memberId || '')) &&
+        task.approval?.status !== 'pending' && store().canStartCycle(task);
+    }
+    if (!plan || !at || task.cycleClosed) return false;
+    if (task.status !== S.TODO && !(plan.type === 'recurring' && task.status === S.DONE)) return false;
+    if (task.approval && task.approval.status === 'pending') return false;
+    if (memberId !== undefined && (task.assigneeId || '') !== (memberId || '')) return false;
+    const logs = task.executionLogs || [];
+    if (logs.some(function (log) {
+      return (log.status === 'running' && log.executorType === 'ai') || log.scheduledSlot === slot;
+    })) return false;
+    if (plan.type === 'once') return !plan.lastTriggeredAt && plan.runAt === at;
+
+    const day = new Date(at);
+    if (plan.hour !== day.getHours() || plan.minute !== day.getMinutes() || plan.lastTriggeredSlot === slot) return false;
+    if (plan.frequency === 'weekly' && plan.weekday !== (day.getDay() || 7)) return false;
+    if (plan.frequency === 'monthly') {
+      const lastDay = new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate();
+      if (Math.min(plan.dayOfMonth, lastDay) !== day.getDate()) return false;
+    }
+    // 到点之后已经手动执行或完成过，这一次不再补跑
+    return Math.max(Number(logs[0] && logs[0].startedAt) || 0, Number(task.completedAt) || 0) < at;
+  }
+
   // 后台调度器触发、但卡片上还没有执行记录的定时任务（如提醒、审批挂起或服务中断后补登记）
   function ingestScheduledJob(task, job) {
     const S = Workbench.STATUS;
     if (task.cycleClosed || task.status === S.DELETED || task.status === S.ARCHIVED || task.status === S.REVIEW) {
       return null;
     }
+    // 旧版留下的提醒、待审批或缺模型记录，还没有真正执行；计划已变化或换了人就不再移动卡片（新版由 launch-gate.js 直接落卡）
+    if (!job.logId && job.scheduledSlot && !canDispatchSlot(task, job.scheduledSlot, job.memberId)) return null;
     if (task.schedule) {
       store().markScheduleTriggered(task.id, job.scheduledSlot || String(job.startedAt || ''));
     }
@@ -67,7 +106,15 @@
     };
   }
 
-  function applyResult(task, log, job, member, result) {
+  function settleDirectResult(taskId, logId, member, model, result, savedToDisk) {
+    const task = store().getTaskById(taskId);
+    if (!task || task.status === Workbench.STATUS.DELETED) return 'skipped';
+    const log = (task.executionLogs || []).find(function (l) { return l.id === logId; });
+    if (!log || log.status !== 'running' || log.jobId) return 'skipped';
+    return applyResult(task, log, { model: model, result: result }, member, result, savedToDisk);
+  }
+
+  function applyResult(task, log, job, member, result, savedToDisk = true) {
     const taskId = task.id;
     const logId = log.id;
     const modelId = job.model || log.model || '';
@@ -132,7 +179,50 @@
       return 'error';
     }
 
-    // 3. 正常交付：后台已落盘产出，进入「待验收」
+    // 只重新质检：成品沿用原来那次执行的，后台只带回新的质检结果
+    if (log.recheckOfLogId) {
+      const source = (task.executionLogs || []).find(function (entry) { return entry.id === log.recheckOfLogId; });
+      if (source) {
+        const delivery = source.qualityDelivery || {};
+        const merged = (source.files || []).slice();
+        (result.files || []).forEach(function (path) { if (merged.indexOf(path) === -1) merged.push(path); });
+        result = Object.assign({}, result, {
+          text: source.output || '', model: source.model || result.model,
+          workspaceDir: source.workspaceDir, folderName: source.folderName, files: merged,
+          fileGroups: delivery.fileGroups || {}, publishedTasks: delivery.publishedTasks || [],
+          relativePath: delivery.relativePath || '', toolSteps: source.toolSteps || [],
+        });
+      }
+    }
+
+    // 3. AI 质检：没通过、没做成、或设置了质检却没收到结果，都不能当作正常交付
+    let qualityRecord = null;
+    if (log.qualityPlan || result.qualityCheck) {
+      qualityRecord = store().buildQualityRecord(result.qualityCheck, log.qualityPlan);
+      if (qualityRecord.status !== 'passed') {
+        const action = store().settleQualityFailure(taskId, {
+          logId: logId,
+          qualityCheck: qualityRecord,
+          retryBlocker: store().needsLaunchApproval(member)
+            ? '执行人的权限是「向我申请」，需要你确认后才能重做。' : '',
+          reporterName: qualityRecord.reviewerName,
+          reporterRole: '质检员',
+          model: result.model || modelId,
+          output: result.text || '',
+          workspaceDir: result.workspaceDir || '',
+          folderName: result.folderName || '',
+          relativePath: result.relativePath || '',
+          files: result.files || [],
+          fileGroups: result.fileGroups || {},
+          publishedTasks: result.publishedTasks || [],
+          toolSteps: result.toolSteps || [],
+          endedAt: endedAt,
+        });
+        return action === 'retry' ? 'quality_retry' : 'quality_failed';
+      }
+    }
+
+    // 4. 正常交付：后台已落盘产出，进入「待验收」
     const wsDir = result.workspaceDir || member.workspaceDir || store().buildWorkspaceDir(member.name, member.id);
     const savedRelPath = result.relativePath || ('workspaces/' + wsDir + '/outputs/output.md');
     const savedFolder = result.folderName || '';
@@ -154,6 +244,7 @@
       files: generatedFiles,
       fileGroups: result.fileGroups || {},
       toolSteps: toolSteps,
+      qualityCheck: qualityRecord,
       autoComplete: !hasPublishedTasks,
       awaitingSubtasks: hasPublishedTasks,
       endedAt: endedAt,
@@ -173,7 +264,7 @@
       relativePath: savedRelPath,
       model: result.model || modelId,
       content: result.text || '',
-      savedToDisk: true,
+      savedToDisk: savedToDisk,
     });
 
     if (hasPublishedTasks) {
@@ -199,13 +290,15 @@
         log.approvalSnapshot.extraToolRounds && log.approvalSnapshot.status === 'approved') {
       return 'waiting_resume';
     }
-    if (job.status === 'cancelled') {
-      store().cancelTaskRuns(task.id, [log.id], {
+    // 已要求切断，后台确认停下；服务中途重启、没有留下结果的也算停下
+    if (job.status === 'cancelled' || (store().isRunStopping(log) && job.status === 'failed' && !job.result)) {
+      store().finishRunStop(task.id, log.id, {
         mode: job.cancelReason === 'manual_stop' ? 'manual_stop' : '',
         summary: job.cancelSummary || '',
       });
       return 'cancelled';
     }
+    store().clearRunStop(task.id, log.id);
     if (job.result && job.result.humanNotice) return 'human_notice';
 
     const member = memberFor(task, job, log);
@@ -222,6 +315,7 @@
         relativePath: job.result.relativePath || '',
         files: Array.isArray(job.result.files) ? job.result.files : [],
         fileGroups: job.result.fileGroups || {},
+        qualityCheck: job.result.qualityCheck || null,
         toolSteps: Array.isArray(job.result.toolSteps) ? job.result.toolSteps : (Array.isArray(job.toolSteps) ? job.toolSteps : []),
       };
       if (job.status === 'failed' && !normalized.errorReport && !normalized.approvalRequest) {
@@ -240,7 +334,7 @@
       logId: log.id,
       title: errMsg.indexOf('中断') !== -1 ? '后台任务被服务关闭中断' : '任务执行报错',
       reason: errMsg,
-      humanAction: '请确认 start.bat 黑窗口正常运行，在下方补充修改指引后点击「按说明重新执行」，或标记已人工接手。',
+      humanAction: '请确认' + Workbench.host.service + '正常运行，在下方补充修改指引后点击「按说明重新执行」，或标记已人工接手。',
       source: 'runtime',
       reporterName: member.name,
       reporterRole: member.role,
@@ -290,48 +384,6 @@
     return { outcome: finalize(latest, latestLog, job) };
   }
 
-  // 定时任务到点：先在卡片上登记执行记录与槽位，再由服务端启动后台任务
-  function beginScheduledRun(args) {
-    const task = store().getTaskById(args.taskId);
-    const S = Workbench.STATUS;
-    if (!task || task.cycleClosed || task.status === S.DELETED || task.status === S.ARCHIVED) return null;
-    store().markScheduleTriggered(task.id, args.slot);
-    const started = store().startTaskExecution(task.id, {
-      executorName: args.memberName || 'AI 员工',
-      executorRole: args.memberRole || '',
-      executorType: 'ai',
-      model: args.model || '',
-      scheduledAuto: true,
-      scheduledSlot: args.slot,
-      liveStage: '后台定时任务启动中...',
-      skipSnapshot: true,
-      summary: '⏰ 后台定时自动派发执行',
-    });
-    if (!started) return null;
-    store().markBackendSubmission(task.id, started.log.id);
-    const fresh = store().getTaskById(task.id);
-    // 与手动执行用同一个入口拼装请求，定时任务才不会少带素材、动效模式、前序产出或任务组步骤
-    let request = null;
-    let requestError = '';
-    try {
-      request = Workbench.gemini.buildAgentRequest(fresh, store().getMemberById(fresh.assigneeId), {
-        roundNumber: started.log.roundNumber,
-        stepNumber: started.log.stepNumber,
-        scheduledSlot: args.slot,
-      });
-    } catch (err) {
-      requestError = String((err && err.message) || err);
-    }
-    return {
-      logId: started.log.id,
-      roundNumber: started.log.roundNumber,
-      stepNumber: started.log.stepNumber,
-      task: fresh,
-      request: request,
-      requestError: requestError,
-    };
-  }
-
   // 自动工作流：哪些任务组的上一步已完成、可以由本地服务接着执行下一步
   function listAutoWorkflowDue() {
     return store().getTasks().filter(function (task) {
@@ -342,37 +394,16 @@
     });
   }
 
-  // 自动执行下一步：和定时派发一样，先在卡片上登记执行记录，再由服务端启动后台任务
-  function beginAutoWorkflowStep(args) {
-    const task = store().getTaskById(args.taskId);
-    if (!task || store().autoWorkflowBlocker(task)) return null;
-    const next = store().getGroupActiveItem(task);
-    if (!next || next.id !== args.stepId) return null;
-    const started = store().startTaskExecution(task.id, {
-      executorName: args.memberName || 'AI 员工',
-      executorRole: args.memberRole || '',
-      executorType: 'ai',
-      model: args.model || '',
-      triggerType: 'auto_workflow',
-      liveStage: '自动工作流：启动下一步...',
-      skipSnapshot: true,
-      summary: '⚙ 自动工作流执行下一步',
-    });
-    if (!started) return null;
-    store().markBackendSubmission(task.id, started.log.id);
-    const fresh = store().getTaskById(task.id);
-    let request = null;
-    let requestError = '';
-    try {
-      request = Workbench.gemini.buildAgentRequest(fresh, store().getMemberById(fresh.assigneeId), {
-        roundNumber: started.log.roundNumber,
-        stepNumber: started.log.stepNumber,
-        triggerType: 'auto_workflow',
-      });
-    } catch (err) {
-      requestError = String((err && err.message) || err);
-    }
-    return { logId: started.log.id, task: fresh, request: request, requestError: requestError };
+  // AI 质检的后续：哪些任务要自动重做或只重新质检。失效的待办（任务已移走、已由人处理）顺手清掉
+  function listQualityFollowUps() {
+    return store().getTasks().filter(function (task) { return task.qualityFollowUp; }).map(function (task) {
+      const follow = store().getQualityFollowUp(task);
+      if (!follow) {
+        store().clearQualityFollowUp(task.id);
+        return null;
+      }
+      return { taskId: task.id, kind: follow.kind, logId: follow.log.id, assigneeId: task.assigneeId };
+    }).filter(Boolean);
   }
 
   // 找出卡片上「进行中」却在后台找不到对应任务的执行记录，转为报错，避免一直转圈
@@ -395,6 +426,11 @@
           lost = !knownLogs[log.id] && now - log.backendSubmissionAt > graceMs;
         }
         if (!lost) return;
+        if (store().isRunStopping(log)) {
+          store().finishRunStop(task.id, log.id);
+          count += 1;
+          return;
+        }
         store().reportTaskError(task.id, {
           logId: log.id,
           title: '后台任务记录已丢失',
@@ -412,10 +448,11 @@
   }
 
   Workbench.settlement = {
+    settleDirectResult: settleDirectResult,
     reconcileJob: reconcileJob,
-    beginScheduledRun: beginScheduledRun,
+    canDispatchSlot: canDispatchSlot,
     listAutoWorkflowDue: listAutoWorkflowDue,
-    beginAutoWorkflowStep: beginAutoWorkflowStep,
+    listQualityFollowUps: listQualityFollowUps,
     reportOrphanLogs: reportOrphanLogs,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

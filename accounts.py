@@ -1,9 +1,9 @@
 """账号：每个账号有自己的数据库和员工工作目录，互相看不到。
 
 本阶段没有密码，选或输入账号名即可进入。账号功能上线前的全部数据属于管理员账号
-izumi，并且原地不动：数据库仍是 workspaces/.runtime/workbench.db，员工目录仍在
+ADMIN（默认 izumi，见 app_config.py），并且原地不动：数据库仍是 workspaces/.runtime/workbench.db，员工目录仍在
 workspaces/ 下，所以旧版本的数据、产出路径和备份都照常可用。其他账号放在
-accounts/<账号名>/workspaces/ 下，目录结构与 izumi 完全相同。
+accounts/<账号名>/workspaces/ 下，目录结构与管理员完全相同。
 
 账号名单记在 workspaces/.runtime/accounts.json。当前线程正在为哪个账号工作由
 use() 设定：网页请求按请求头里的账号设定，后台任务、定时派发和结算按任务所属账号设定。
@@ -15,13 +15,15 @@ import datetime
 import json
 import os
 import re
+import shutil
 import threading
 import time
 import urllib.parse
 
+import app_config
 import state_store
 
-ADMIN = "izumi"
+ADMIN = app_config.ADMIN_NAME
 NAME_MAX = 24
 AVATAR_MAX_BYTES = 512 * 1024
 _NAME_RE = re.compile(r"[\w-]+")
@@ -118,7 +120,7 @@ def _save_locked():
 
 
 def init(legacy_workspaces_root, accounts_root):
-    """读取账号名单；第一次启动时建立管理员账号 izumi，原有数据全部归它。"""
+    """读取账号名单；第一次启动时建立管理员账号，原有数据全部归它。"""
     global _legacy_root, _accounts_root, _registry_file, _records
     with _lock:
         _legacy_root = legacy_workspaces_root
@@ -132,7 +134,7 @@ def init(legacy_workspaces_root, accounts_root):
                 records = [r for r in (loaded.get("accounts") or [])
                            if isinstance(r, dict) and isinstance(r.get("name"), str) and r["name"].strip()]
             except (OSError, ValueError, AttributeError) as exc:
-                # 名单读不出来时不覆盖原文件，先另存一份，再按只有 izumi 继续
+                # 名单读不出来时不覆盖原文件，先另存一份，再按只有管理员继续
                 stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
                 try:
                     os.replace(_registry_file, f"{_registry_file}.corrupt-{stamp}")
@@ -151,6 +153,26 @@ def init(legacy_workspaces_root, accounts_root):
         _records = records
         if changed:
             _save_locked()
+    for account in all_accounts():
+        _fill_new_account(account)
+
+
+def _fill_new_account(account):
+    """全新的账号放进初始模板（app_config.SEED_DIR）；已有数据的账号不动。"""
+    source = app_config.SEED_DIR
+    if not source:
+        return
+    with use(account):
+        if state_store.snapshot()["collections"]:
+            return
+        prompts = os.path.join(account.workspaces_root, "提示词库")
+        if not os.path.exists(prompts):
+            shutil.copytree(os.path.join(source, "提示词库"), prompts)
+        with open(os.path.join(source, "templates.json"), encoding="utf-8") as fh:
+            collections = json.load(fh)
+        state_store.commit(collections=[
+            {"key": key, "value": json.dumps(value, ensure_ascii=False), "baseVersion": 0}
+            for key, value in collections.items()])
 
 
 def _account_for(record):
@@ -192,7 +214,8 @@ def create(raw_name):
         os.makedirs(account.runtime_dir, exist_ok=True)
         _records.append(record)
         _save_locked()
-        return account
+    _fill_new_account(account)
+    return account
 
 
 def touch_login(account):

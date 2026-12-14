@@ -1,5 +1,5 @@
 // 简单备忘录：左侧列表（新建、删除、拖拽换序），右侧纯文本输入，停笔片刻自动保存。
-// 数据规则在 store.js（getMemos / createMemo / updateMemoContent / deleteMemo / moveMemo），这里只管界面。
+// 数据规则在 domain/utilities/memos.js，由 store 对外提供。
 (function (global) {
   'use strict';
 
@@ -7,12 +7,13 @@
   const U = Workbench.uiParts;
   const S = U.state;
 
-  function showToast() { return U.showToast.apply(this, arguments); }
 
   const SAVE_DELAY_MS = 600;
   S.activeMemoId = null;
   let saveTimer = null;
-  let pendingSave = null;   // { id, content }：还没写进数据的输入
+  let editorBase = '';
+  let pendingSave = null;
+  const drafts = new Map(); // 仅保留本页尚未收到确认的正文，冲突时供用户复制
   let dragMemoId = null;
   const el = {};
 
@@ -25,6 +26,7 @@
     el.count = $('memoCountText');
     el.navCount = $('utilitiesNavMemoCount');
     el.textarea = $('memoTextarea');
+    el.textarea.maxLength = Workbench.store.MEMO_MAX_CHARS;
     el.empty = $('memoEmpty');
     el.title = $('memoEditorTitle');
     el.meta = $('memoEditorMeta');
@@ -51,12 +53,15 @@
     if (!pendingSave) return;
     const job = pendingSave;
     pendingSave = null;
-    Workbench.store.updateMemoContent(job.id, job.content);
+    drafts.set(job.id, job.content);
+    Workbench.store.updateMemoContent(job.id, job.content, job.baseContent);
+    el.meta.textContent = '保存中…';
   }
 
   function scheduleSave() {
     if (!S.activeMemoId) return;
-    pendingSave = { id: S.activeMemoId, content: el.textarea.value };
+    pendingSave = { id: S.activeMemoId, content: el.textarea.value,
+      baseContent: pendingSave ? pendingSave.baseContent : editorBase };
     if (saveTimer) clearTimeout(saveTimer);
     el.meta.textContent = '正在输入…';
     saveTimer = setTimeout(function () {
@@ -93,7 +98,7 @@
       S.activeMemoId = next ? next.id : null;
     }
     renderMemos({ forceText: true });
-    showToast('已删除备忘录「' + memoDisplayTitle(removed) + '」', { undoable: true });
+    U.showToast('已删除备忘录「' + memoDisplayTitle(removed) + '」', { undoable: true });
   }
 
   function buildMemoItem(memo, index) {
@@ -130,11 +135,36 @@
     return li;
   }
 
-  // options.forceText：切换或新建后用数据里的正文覆盖输入框；平时正在输入时不动输入框
+  function displayedMemo(memo) {
+    if (pendingSave && pendingSave.id === memo.id) return pendingSave;
+    return drafts.has(memo.id) ? { content: drafts.get(memo.id) } : memo;
+  }
+
+  function renderSaveStatus(memos) {
+    const states = Workbench.store.getMemoSaveStates(memos);
+    const active = memos.find(m => m.id === S.activeMemoId);
+    memos.forEach(function (memo) {
+      if (states.get(memo.id) === 'saved' && drafts.get(memo.id) === memo.content) drafts.delete(memo.id);
+    });
+    if (!active) return;
+    const status = states.get(active.id);
+    if (pendingSave && pendingSave.id === active.id) el.meta.textContent = '正在输入…';
+    else if (drafts.has(active.id) && drafts.get(active.id) !== active.content) {
+      el.meta.textContent = '未保存 · 其他页面已修改，请先复制草稿';
+    } else if (status === 'saved') {
+      el.meta.textContent = '已保存 · ' + formatMemoTime(active.updatedAt) + ' · ' + active.content.replace(/\s/g, '').length + ' 字';
+    } else {
+      el.meta.textContent = status === 'saving' ? '保存中…' : '未保存 · 等待自动重试';
+    }
+  }
+
   function renderMemos(options) {
     if (!el.card) return;
     const opts = options || {};
     const memos = Workbench.store.getMemos();
+    drafts.forEach(function (_, id) {
+      if (!memos.some(m => m.id === id)) drafts.delete(id);
+    });
     if (!memos.some(function (m) { return m.id === S.activeMemoId; })) {
       S.activeMemoId = memos.length ? memos[0].id : null;
       opts.forceText = true;
@@ -145,8 +175,7 @@
     el.list.textContent = '';
     memos.forEach(function (memo, index) {
       // 正在输入的那条，列表标题跟着输入框走
-      const shown = pendingSave && pendingSave.id === memo.id
-        ? Object.assign({}, memo, { content: pendingSave.content }) : memo;
+      const shown = Object.assign({}, memo, { content: displayedMemo(memo).content });
       el.list.appendChild(buildMemoItem(shown, index));
     });
 
@@ -159,13 +188,13 @@
       el.meta.textContent = '';
       return;
     }
-    const typing = pendingSave && pendingSave.id === active.id;
-    if (opts.forceText || (!typing && document.activeElement !== el.textarea && el.textarea.value !== active.content)) {
-      el.textarea.value = active.content;
+    const shown = displayedMemo(active);
+    editorBase = active.content;
+    if (opts.forceText || el.textarea.value !== shown.content) {
+      el.textarea.value = shown.content;
     }
-    el.title.textContent = memoDisplayTitle(typing ? { content: pendingSave.content } : active);
-    el.meta.textContent = typing ? '正在输入…'
-      : '已保存 · ' + formatMemoTime(active.updatedAt) + ' · ' + active.content.replace(/\s/g, '').length + ' 字';
+    el.title.textContent = memoDisplayTitle(shown);
+    renderSaveStatus(memos);
   }
 
   function clearDropMarks() {
@@ -184,7 +213,17 @@
       flushPendingSave();
       renderMemos();
     });
-    global.addEventListener('beforeunload', flushPendingSave);
+    Workbench.store.onMemoSync(function () {
+      renderSaveStatus(Workbench.store.getMemos());
+    });
+    // 捕获阶段先收下最后一次输入，再由同步器提交。
+    global.addEventListener('beforeunload', flushPendingSave, true);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden' && pendingSave) {
+        flushPendingSave();
+        renderMemos();
+      }
+    }, true);
 
     el.list.addEventListener('click', function (e) {
       const item = e.target.closest('.memo-item');

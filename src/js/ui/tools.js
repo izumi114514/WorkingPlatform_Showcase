@@ -1,6 +1,4 @@
 // 工具设置（设置管理里）：工具清单、配音音色目录、动效模板（NewsFlash / 新闻简报）与生图模型配置。
-// 由原 src/js/ui.js 拆出。各文件通过 Workbench.uiParts 共享：S 是跨文件共用的可变状态，
-// els 是页面元素缓存；用到其他文件的函数时，下方的转发函数会在调用时再去查找，不受加载顺序影响。
 (function (global) {
   'use strict';
 
@@ -9,8 +7,6 @@
   const S = U.state;
   const els = U.els;
 
-  // 来自其他文件的函数
-  function showToast() { return U.showToast.apply(this, arguments); }
 
   // -------------------- 调用工具目录（实时同步后端 / 离线内置兜底） --------------------
 
@@ -556,7 +552,7 @@
         });
         const data = await response.json().catch(function () { return {}; });
         if (response.status === 404) {
-          message = '本地服务还是旧版本，请重启本地服务（重新双击 start.bat）后再试。';
+          message = '本地服务还是旧版本，请' + Workbench.host.restart + '后再试。';
         } else if (response.ok && data.ok && data.url) {
           url = data.url;
           message = data.cached ? '这组数值之前生成过，直接播放' : '试看已生成';
@@ -564,7 +560,7 @@
           message = data.error || ('生成失败（HTTP ' + response.status + '）');
         }
       } catch (err) {
-        message = '连不上本地服务，请确认 start.bat 正在运行。';
+        message = '连不上本地服务，请确认' + Workbench.host.service + '正在运行。';
       }
       if (request.signal.aborted || !panel.contains(previewBtn)) return;
       previewBtn.disabled = false;
@@ -791,21 +787,7 @@
   // -------------------- AI 批量生图设置（可用模型查看 + 优先 / 次优先模型下拉） --------------------
 
   let imageGenDraft = { primaryModel: '', secondaryModel: '' };
-
-  function describeBatchImageModel(modelId) {
-    const low = String(modelId || '').toLowerCase();
-    if (low.indexOf('z-image') !== -1 && (low.indexOf('fal-ai/') === 0 || low.indexOf('fal/') === 0)) {
-      return 'fal.ai · Z-Image-Turbo（约 $0.005/MP，1K/720p 约 ¥0.036/张）';
-    }
-    if (low.indexOf('fal-ai/') === 0 || low.indexOf('fal/') === 0 || Workbench.store.getModelProvider(modelId) === 'fal') {
-      return 'fal.ai · 云端生图模型';
-    }
-    if (low.indexOf('z-image') === 0) return '阿里云百炼 · 默认关闭扩写（约 ¥0.10/张），出图快';
-    if (low === 'qwen-image-3.0-pro') return '阿里云百炼 · 旗舰画质（1K ¥0.25 / 2K ¥0.50）';
-    if (low.indexOf('qwen-image') === 0) return '阿里云百炼 · 通用均衡（约 ¥0.18/张）';
-    if (low.indexOf('wan') === 0) return '阿里云百炼 · 万相生图模型';
-    return '云端生图模型';
-  }
+  let imageGenSession = null;
 
   function renderImageGenSettingsDialog(feedbackText) {
     if (!els.imageGenSettingsDialog) return;
@@ -885,7 +867,7 @@
       nameEl.textContent = id;
       const descEl = document.createElement('span');
       descEl.className = 'helper-text';
-      descEl.textContent = describeBatchImageModel(id);
+      descEl.textContent = Workbench.modelCatalog.describeBatchImageModel(id, Workbench.store.getModelProvider(id));
       main.append(nameEl, descEl);
 
       const badge = document.createElement('span');
@@ -901,6 +883,12 @@
     if (!els.imageGenSettingsDialog) return;
     imageGenDraft = Workbench.store.getImageGenSettings();
     renderImageGenSettingsDialog('任务未指定模型时按优先模型执行，优先模型失败时自动改用次优先模型。');
+    if (imageGenSession) imageGenSession.close();
+    imageGenSession = U.openEditSession({
+      kind: 'imageGenSettings', id: '', root: els.imageGenSettingsDialog,
+      read: function () { return Object.assign({}, imageGenDraft); },
+      fill: function (view) { imageGenDraft = view; renderImageGenSettingsDialog(); },
+    });
     els.imageGenSettingsDialog.showModal();
     els.imageGenPrimarySelect.focus();
   }
@@ -1015,7 +1003,7 @@
         error: '',
       };
       renderProjectFonts();
-      if (forceToast) showToast('已刷新项目内置字体库（共 ' + projectFontsCache.fonts.length + ' 款）', { undoable: false });
+      if (forceToast) U.showToast('已刷新项目内置字体库（共 ' + projectFontsCache.fonts.length + ' 款）', { undoable: false });
     } catch (err) {
       if (controller.signal.aborted) return;
       projectFontsCache = {
@@ -1049,9 +1037,9 @@
       if (!resp.ok || !data.ok) {
         throw new Error((data.error && data.error.message) || '打开字体文件夹失败');
       }
-      showToast('已打开项目字体文件夹', { undoable: false });
+      U.showToast('已打开项目字体文件夹', { undoable: false });
     } catch (err) {
-      showToast((err && err.message) || '无法打开字体文件夹，请先确认本地服务已启动', { undoable: false });
+      U.showToast((err && err.message) || '无法打开字体文件夹，请先确认本地服务已启动', { undoable: false });
     }
   }
 
@@ -1160,11 +1148,11 @@
         S.callableToolsLoadedFromServer = true;
       }
       renderCallableTools();
-      if (force) showToast('已同步最新支持调用的工具列表（共 ' + callableToolsCache.length + ' 项）');
+      if (force) U.showToast('已同步最新支持调用的工具列表（共 ' + callableToolsCache.length + ' 项）');
     } catch (err) {
       S.callableToolsLoadedFromServer = false;
       renderCallableTools();
-      if (force) showToast('本地服务离线，当前展示内置工具清单');
+      if (force) U.showToast('本地服务离线，当前展示内置工具清单');
     } finally {
       if (els.toolsRefreshBtn) {
         els.toolsRefreshBtn.disabled = false;
@@ -1272,12 +1260,13 @@
       });
     }
     if (els.imageGenSettingsSaveBtn) {
-      els.imageGenSettingsSaveBtn.addEventListener('click', function () {
-        Workbench.store.setImageGenSettings(imageGenDraft);
+      els.imageGenSettingsSaveBtn.addEventListener('click', async function () {
+        const result = imageGenSession && await imageGenSession.submit();
+        if (!result) return;
         if (els.imageGenSettingsDialog && els.imageGenSettingsDialog.open) {
           els.imageGenSettingsDialog.close();
         }
-        showToast('已保存 AI 批量生图设置', { undoable: false });
+        U.showToast(result.changed ? '已保存 AI 批量生图设置' : '没有新的修改', { undoable: false });
       });
     }
     if (els.imageGenOpenConfigBtn) {
@@ -1290,6 +1279,8 @@
     }
     if (els.imageGenSettingsDialog) {
       els.imageGenSettingsDialog.addEventListener('close', function () {
+        if (imageGenSession) imageGenSession.close();
+        imageGenSession = null;
         const trigger = document.getElementById('viewImageGenSettingsBtn');
         if (trigger) trigger.focus();
       });

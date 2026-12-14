@@ -22,11 +22,15 @@
   <div class="card">
     <img src="/icons/app-192.png" alt="" />
     <h1>工作台服务还没启动</h1>
-    <p>双击桌面上的「工作台」快捷方式（或项目文件夹里的 <code>launcher\启动工作台.vbs</code>），服务启动后这里会自动打开。</p>
-    <p>也可以运行项目文件夹里的 <code>start.bat</code>。</p>
+    <p class="launcher">双击桌面上的「工作台」快捷方式（或项目文件夹里的 <code>launcher\启动工作台.vbs</code>），服务启动后这里会自动打开。</p>
+    <p class="launcher">也可以运行项目文件夹里的 <code>start.bat</code>。</p>
     <button type="button" onclick="location.reload()">重新连接</button>
   </div>
   <script>
+    if (window.workbenchDesktop) {
+      document.querySelectorAll('.launcher').forEach(function (p) { p.remove(); });
+      document.querySelector('h1').insertAdjacentHTML('afterend', '<p>正在重新启动，好了会自动打开。一直没有反应时，请退出并重新打开工作台。</p>');
+    }
     // 服务启动后自动回到工作台
     setInterval(function () {
       fetch('/api/health', { cache: 'no-store' }).then(function (res) { if (res.ok) location.replace('/'); }).catch(function () {});

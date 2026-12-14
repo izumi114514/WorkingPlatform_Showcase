@@ -11,9 +11,12 @@ import sys
 from pathlib import Path
 
 import agent_runtime
+import app_config
 import whisper_runtime
 
 PYTHON_MIN = (3, 11)
+# 外部程序，要用户自己安装并登录，任何时候都不算必须
+EXTERNAL = {"Antigravity CLI"}
 
 
 def _probe(executable, *args):
@@ -103,8 +106,11 @@ def _whisper():
     if not model.is_file():
         return _item("本地 Whisper", "missing", "缺少语音识别模型",
                      f"将 {whisper_runtime.MODEL_NAME} 放入 runtime/whisper，以启用本地字幕识别。")
-    if not ffmpeg or not ffprobe or not re.search(r"^\s*\S+\s+whisper\s", _probe(ffmpeg, "-hide_banner", "-filters"), re.M):
-        return _item("本地 Whisper", "unavailable", "模型已存在，FFmpeg 滤镜或 PATH 配置不完整",
+    if not ffmpeg or not ffprobe:
+        return _item("本地 Whisper", "unavailable", "模型已存在，PATH 中找不到 FFmpeg 或 FFprobe",
+                     "安装带 Whisper 滤镜的 FFmpeg，并把 ffmpeg 和 ffprobe 加入 PATH，以启用本地字幕识别。")
+    if not re.search(r"^\s*\S+\s+whisper\s", _probe(ffmpeg, "-hide_banner", "-filters"), re.M):
+        return _item("本地 Whisper", "unavailable", "模型已存在，FFmpeg 不带 Whisper 滤镜",
                      "安装带 Whisper 滤镜的 FFmpeg，并把 ffmpeg 和 ffprobe 加入 PATH，以启用本地字幕识别。")
     return _item("本地 Whisper", "ready", "模型和 Whisper 滤镜可用", "")
 
@@ -164,6 +170,9 @@ def inspect_environment(agy_path=""):
             recommended.append(probe())
         except (OSError, ImportError):
             recommended.append(_item(name, "unavailable", "无法读取组件", "检查该组件的安装目录和访问权限，然后重新检测。"))
+    if app_config.REQUIRE_ALL_COMPONENTS:
+        required += [item for item in recommended if item["name"] not in EXTERNAL]
+        recommended = [item for item in recommended if item["name"] in EXTERNAL]
     return {"ready": all(item["status"] == "ready" for item in required),
             "required": required, "recommended": recommended}
 

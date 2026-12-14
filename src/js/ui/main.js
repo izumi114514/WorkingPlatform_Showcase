@@ -1,6 +1,4 @@
 // 界面入口：汇总各板块的事件绑定、模块折叠、数据同步提示与初始化，对外提供 Workbench.ui。必须最后加载。
-// 由原 src/js/ui.js 拆出。各文件通过 Workbench.uiParts 共享：S 是跨文件共用的可变状态，
-// els 是页面元素缓存；用到其他文件的函数时，下方的转发函数会在调用时再去查找，不受加载顺序影响。
 (function (global) {
   'use strict';
 
@@ -9,34 +7,11 @@
   const S = U.state;
   const els = U.els;
 
-  // 来自其他文件的函数
-  function applyTheme() { return U.applyTheme.apply(this, arguments); }
-  function applyView() { return U.applyView.apply(this, arguments); }
-  function cacheElements() { return U.cacheElements.apply(this, arguments); }
-  function fetchDashboardWeather() { return U.fetchDashboardWeather.apply(this, arguments); }
-  function formatDuration() { return U.formatDuration.apply(this, arguments); }
-  function formatHeaderDate() { return U.formatHeaderDate.apply(this, arguments); }
-  function getLatestExecution() { return U.getLatestExecution.apply(this, arguments); }
-  function openCreateEntryModal() { return U.openCreateEntryModal.apply(this, arguments); }
-  function openGeminiModal() { return U.openGeminiModal.apply(this, arguments); }
-  function openMemberModal() { return U.openMemberModal.apply(this, arguments); }
-  function openTaskModal() { return U.openTaskModal.apply(this, arguments); }
-  function pollBackgroundJobs() { return U.pollBackgroundJobs.apply(this, arguments); }
-  function populateScheduleDropdowns() { return U.populateScheduleDropdowns.apply(this, arguments); }
-  function refreshDashboardBalances() { return U.refreshDashboardBalances.apply(this, arguments); }
-  function refreshTaskModalHeaderAndLogs() { return U.refreshTaskModalHeaderAndLogs.apply(this, arguments); }
-  function renderAll() { return U.renderAll.apply(this, arguments); }
-  function renderCategoryColorPicker() { return U.renderCategoryColorPicker.apply(this, arguments); }
-  function renderDashboardVisual() { return U.renderDashboardVisual.apply(this, arguments); }
-  function noteCardMove() { return U.noteCardMove.apply(this, arguments); }
-  function showToast() { return U.showToast.apply(this, arguments); }
-  function startLiveTimerTicker() { return U.startLiveTimerTicker.apply(this, arguments); }
-  function supervisorIsHandling() { return U.supervisorIsHandling.apply(this, arguments); }
-  function updateDashboardClock() { return U.updateDashboardClock.apply(this, arguments); }
 
   // 先绑定各板块的事件，再绑定全局快捷键
   function bindEvents() {
     U.bindModalEvents();
+    U.bindQualityEvents();
     U.bindToolsEvents();
     U.bindCoreEvents();
     U.bindMarketEvents();
@@ -65,6 +40,8 @@
         (els.promptPickerDialog && els.promptPickerDialog.open) ||
         (els.promptFolderDialog && els.promptFolderDialog.open) ||
         els.groupRewindDialog.open ||
+        els.editConflictDialog.open ||
+        els.memberTrashDialog.open ||
         els.remotionTemplateDialog.open ||
         !els.templateManagerBackdrop.hidden ||
         !els.groupEditorBackdrop.hidden ||
@@ -93,8 +70,8 @@
         els.searchInput.focus();
       } else if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
-        if (S.currentView !== 'all' && S.currentView !== 'tasks') applyView('all');
-        openCreateEntryModal();
+        if (S.currentView !== 'all' && S.currentView !== 'tasks') U.applyView('all');
+        U.openCreateEntryModal();
       }
     });
   }
@@ -180,7 +157,7 @@
   }
 
   function remoteTaskState(task) {
-    const latest = getLatestExecution(task);
+    const latest = U.getLatestExecution(task);
     return {
       status: task.status,
       logId: latest ? latest.id : '',
@@ -193,18 +170,18 @@
   // 后台（本地服务）推进了任务：给出与过去浏览器结算时相同的提示
   function announceRemoteTransition(prev, task) {
     const now = remoteTaskState(task);
-    const latest = getLatestExecution(task);
+    const latest = U.getLatestExecution(task);
     const name = (latest && latest.executorName) || 'AI 员工';
     const schedulePrefix = latest && latest.triggerType === 'schedule' ? '⏰ 后台定时任务' : '';
     if (now.approval && !(prev && prev.approval)) {
-      if (!supervisorIsHandling(task, 'approval')) {
-        showToast('⚠ 「' + name + '」在执行中提交了审批申请，请点击「查看」', { undoable: false });
+      if (!U.supervisorIsHandling(task, 'approval')) {
+        U.showToast('⚠ 「' + name + '」在执行中提交了审批申请，请点击「查看」', { undoable: false });
       }
       return;
     }
     if (now.error && !(prev && prev.error)) {
-      if (!supervisorIsHandling(task, 'error')) {
-        showToast('⛔ ' + ((task.errorReport && task.errorReport.title) || '任务执行报错'), { errorTaskId: task.id });
+      if (!U.supervisorIsHandling(task, 'error')) {
+        U.showToast('⛔ ' + ((task.errorReport && task.errorReport.title) || '任务执行报错'), { errorTaskId: task.id });
       }
       return;
     }
@@ -212,25 +189,25 @@
     // 卡片换了列：说明并进移动提醒（需在渲染看板前登记）；没换列才单独提示
     const moved = prev.status !== now.status;
     if (now.logStatus === 'running' && now.logId !== prev.logId && latest && latest.triggerType === 'schedule') {
-      if (moved) noteCardMove(task.id, { extra: schedulePrefix + '，由「' + name + '」执行' });
-      else showToast(schedulePrefix + '「' + task.title + '」已开始，由「' + name + '」执行', { undoable: false });
+      if (moved) U.noteCardMove(task.id, { extra: schedulePrefix + '，由「' + name + '」执行' });
+      else U.showToast(schedulePrefix + '「' + task.title + '」已开始，由「' + name + '」执行', { undoable: false });
       return;
     }
     if (prev.logStatus === 'running' && now.logId === prev.logId && now.logStatus === 'completed') {
       if (task.awaitingSubtasks) {
-        showToast((schedulePrefix ? schedulePrefix + '：' : '') + '「' + name + '」已交付阶段成果并派发子任务，主任务等待子任务完成', { undoable: false });
+        U.showToast((schedulePrefix ? schedulePrefix + '：' : '') + '「' + name + '」已交付阶段成果并派发子任务，主任务等待子任务完成', { undoable: false });
       } else if (task.status === Workbench.STATUS.REVIEW) {
         const delivered = (schedulePrefix ? schedulePrefix + '完成：' : '') + '「' + name + '」已交付（用时' +
-          formatDuration(latest.durationMs) + '）';
-        if (moved) noteCardMove(task.id, { extra: delivered });
-        else showToast(delivered, { undoable: false });
+          U.formatDuration(latest.durationMs) + '）';
+        if (moved) U.noteCardMove(task.id, { extra: delivered });
+        else U.showToast(delivered, { undoable: false });
       }
     }
   }
 
   function bindStateSyncEvents() {
     Workbench.onStorageError = function () {
-      setSyncBanner('⚠️ 数据保存失败，请确认本地服务（start.bat 黑窗口）仍在运行。');
+      setSyncBanner('⚠️ 数据保存失败，请确认' + Workbench.host.service + '仍在运行。');
     };
     const sync = Workbench.stateSync;
     if (!sync) return;
@@ -246,42 +223,46 @@
         const task = raw && Workbench.store.getTaskById(raw.id);
         if (task) announceRemoteTransition(before[task.id] || null, task);
       });
-      renderAll();
+      U.renderAll();
+      if (!els.templateManagerBackdrop.hidden) U.renderTemplateManagerList();
       if (S.currentView === 'projects' && typeof U.refreshProjectLibrary === 'function') {
         U.refreshProjectLibrary();
         if (typeof U.refreshPromptLibrary === 'function') U.refreshPromptLibrary(true);
       }
       if (S.modalTaskId && !els.taskModalBackdrop.hidden) {
         const modalTask = Workbench.store.getTaskById(S.modalTaskId);
-        if (modalTask) refreshTaskModalHeaderAndLogs(modalTask);
+        if (modalTask) U.refreshTaskModalHeaderAndLogs(modalTask);
+        if (modalTask && modalTask.isGroup) U.renderModalGroupSteps(modalTask);
       }
+      U.refreshEditSessions();
     });
     sync.on('conflict', function () {
-      showToast('这次修改没有保存：任务已被其他页面或后台更新，已显示最新内容，请重新操作。', { undoable: false });
+      if (U.isEditSaving()) return; // 编辑窗口保存时会自己重新比对
+      U.showToast('这次修改没有保存：任务已被其他页面或后台更新，已显示最新内容，请重新操作。', { undoable: false });
     });
     sync.on('status', function (state) {
-      setSyncBanner(state.online ? '' : '⚠️ 本地服务未响应，最近的修改暂未保存。请保持 start.bat 黑窗口开启，恢复后会自动补存。');
+      setSyncBanner(state.online ? '' : '⚠️ 本地服务未响应，最近的修改暂未保存。请保持' + Workbench.host.service + '开启，恢复后会自动补存。');
     });
   }
 
   function init() {
-    cacheElements();
+    U.cacheElements();
     loadCollapsedModules();
     applyModuleCollapseState();
-    els.currentDate.textContent = formatHeaderDate();
-    applyTheme(Workbench.store.getTheme());
-    populateScheduleDropdowns();
-    renderCategoryColorPicker();
-    renderDashboardVisual();
-    updateDashboardClock();
-    applyView('all');
+    els.currentDate.textContent = U.formatHeaderDate();
+    U.applyTheme(Workbench.store.getTheme());
+    U.populateScheduleDropdowns();
+    U.renderCategoryColorPicker();
+    U.renderDashboardVisual();
+    U.updateDashboardClock();
+    U.applyView('all');
     bindEvents();
     Workbench.taskInputs.bind();
     bindModuleCollapseButtons();
-    renderAll();
-    startLiveTimerTicker();
-    fetchDashboardWeather(Workbench.store.getWeatherCity());
-    refreshDashboardBalances();
+    U.renderAll();
+    U.startLiveTimerTicker();
+    U.fetchDashboardWeather(Workbench.store.getWeatherCity());
+    U.refreshDashboardBalances();
 
     // 静默同步全部成员的本地工作目录并合并磁盘历史编号注册表（保证已删除员工编号绝不复用）
     if (Workbench.workspace && typeof Workbench.workspace.fetchMemberIdRegistry === 'function') {
@@ -298,14 +279,14 @@
     bindStateSyncEvents();
 
     // 先与本地后台服务（server.py）对账正在运行/刚完成的后台与定时任务，再同步最新的定时配置
-    pollBackgroundJobs();
+    U.pollBackgroundJobs();
   }
 
   Workbench.ui = {
     init: init,
-    renderAll: renderAll,
-    openTaskModal: openTaskModal,
-    openMemberModal: openMemberModal,
-    openGeminiModal: openGeminiModal,
+    renderAll: U.renderAll,
+    openTaskModal: U.openTaskModal,
+    openMemberModal: U.openMemberModal,
+    openGeminiModal: U.openGeminiModal,
   };
 })(window);

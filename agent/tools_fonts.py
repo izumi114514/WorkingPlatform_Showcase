@@ -10,10 +10,10 @@
 import os
 import shutil
 
-from agent.execution import PROJECT_ROOT_DIR
+import app_config
 from agent.sandbox import PROCESS_DIR, resolve_sandbox_path
 
-FONTS_DIR = os.path.join(PROJECT_ROOT_DIR, "fonts")
+FONTS_DIR = app_config.FONTS_DIR
 FONT_EXTS = (".ttf", ".otf", ".ttc")
 
 # 常见内置字体的中文说明与别名（用于界面展示与模型按中文名选用）

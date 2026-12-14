@@ -20,7 +20,7 @@ function openStore(data = new Map()) {
     },
     console,
   });
-  for (const script of ['task-inputs.js', 'store.js']) {
+  for (const script of [...require('../store-scripts.cjs')]) {
     const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', script), 'utf8');
     vm.runInContext(source, context, { filename: script });
   }

@@ -215,7 +215,7 @@
           }
           showError((res.data && res.data.error && res.data.error.message) || '登录失败，请重试。');
         } catch (err) {
-          showError('无法连接本地服务，请确认 start.bat 的黑窗口开着。');
+          showError('无法连接本地服务，请确认 ' + Workbench.host.service + '开着。');
         } finally {
           busy = false;
         }
@@ -278,10 +278,12 @@
   }
 
   async function leave(forget) {
-    // 先把还没保存的改动交给本地服务，再回到登录界面
+    // 先把还没保存的改动交给本地服务，再回到登录界面；没存上时由用户决定要不要放弃
     try {
-      if (Workbench.stateSync && Workbench.stateSync.ready) await Workbench.stateSync.flush();
-    } catch (err) { /* 保存失败时下面仍会刷新；未保存的改动以服务端为准 */ }
+      if (Workbench.stateSync && Workbench.stateSync.ready) await Workbench.stateSync.ensureSaved();
+    } catch (err) {
+      if (!global.confirm('最近的改动还没有保存到本地服务，现在退出会丢失这些改动。仍要退出吗？')) return;
+    }
     writeStore('localStorage', THEME_KEY, document.documentElement.getAttribute('data-theme') || '');
     writeStore('sessionStorage', SESSION_KEY, '');
     if (forget) writeStore('localStorage', LAST_KEY, '');

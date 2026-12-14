@@ -3,20 +3,6 @@
 
   const Workbench = (global.Workbench = global.Workbench || {});
 
-  const ALIYUN_PRESET_VIDEO_MODELS = [
-    { id: 'wan2.6-t2v', label: '万相 2.6 文生视频 (wan2.6-t2v)' },
-    { id: 'wan2.6-i2v', label: '万相 2.6 图生视频 (wan2.6-i2v)' },
-    { id: 'wan2.6-i2v-flash', label: '万相 2.6 图生视频极速版 (wan2.6-i2v-flash)' },
-    { id: 'wan2.5-t2v-preview', label: '万相 2.5 文生视频 (wan2.5-t2v-preview)' },
-    { id: 'wan2.5-i2v-preview', label: '万相 2.5 图生视频 (wan2.5-i2v-preview)' },
-    { id: 'wan2.2-t2v-plus', label: '万相 2.2 文生视频 Plus (wan2.2-t2v-plus)' },
-    { id: 'wan2.2-i2v-plus', label: '万相 2.2 图生视频 Plus (wan2.2-i2v-plus)' },
-    { id: 'wan2.1-t2v-turbo', label: '万相 2.1 文生视频 Turbo (wan2.1-t2v-turbo)' },
-    { id: 'wan2.1-t2v-plus', label: '万相 2.1 文生视频 Plus (wan2.1-t2v-plus)' },
-    { id: 'wan2.1-i2v-turbo', label: '万相 2.1 图生视频 Turbo (wan2.1-i2v-turbo)' },
-    { id: 'wan2.1-i2v-plus', label: '万相 2.1 图生视频 Plus (wan2.1-i2v-plus)' },
-  ];
-
   function normalizeProvider(provider) {
     if (provider === 'deepseek' || provider === 'aliyun' || provider === 'fal' || provider === 'agy_cli' || provider === 'openai' || provider === 'gemini') {
       return provider;
@@ -46,7 +32,7 @@
   function mergeAliyunVideoPresets(remoteItems) {
     const seen = {};
     const out = [];
-    ALIYUN_PRESET_VIDEO_MODELS.forEach(function (m) {
+    Workbench.modelCatalog.getPresetModels('aliyun').forEach(function (m) {
       seen[m.id] = true;
       out.push({ id: m.id, label: m.label });
     });
@@ -110,7 +96,7 @@
     if (status === 501) {
       return (
         prefix +
-        '：收到 HTTP 501（当前 8765 端口运行的是旧版静态服务 http.server，不支持 POST 代理）。请关闭旧的黑色命令行窗口，重新双击 start.bat 启动 server.py 后重试。'
+        '：收到 HTTP 501（当前 8765 端口运行的是旧版静态服务 http.server，不支持 POST 代理）。请关闭旧的命令行窗口，' + Workbench.host.restart + '后重试。'
       );
     }
     const apiMsg = (data && data.error && (data.error.message || data.error)) || ('HTTP ' + status);
@@ -569,6 +555,15 @@
       promptLines.push('交付要求（系统交付时逐项检查，不满足即判为未完成）：' + rules.join('；') + '。');
     }
 
+    // AI 质检：质检员不可用时先停下，不让成品做完了才发现没人能查
+    const qualityCheck = Workbench.store.resolveQualityCheck(task);
+    if (qualityCheck && qualityCheck.issue) {
+      throw new Error('AI 质检无法进行：' + qualityCheck.issue + '。请在「交付要求」下方重新选择质检员，或改为不质检。');
+    }
+    if (qualityCheck && qualityCheck.focus) {
+      promptLines.push('质检重点（交付后会有质检员按这里和以上要求检查）：' + qualityCheck.focus);
+    }
+
     const inputs = Workbench.taskInputs.migrateExact(task, Workbench.store.getTasks());
     const sourceOut = inputs.length ? null : resolveSourceTaskOutput(task);
     if (sourceOut) {
@@ -589,7 +584,10 @@
 
     if (opts.errorContext && opts.errorContext.note) {
       promptLines.push('');
-      promptLines.push('【报错处理与修改指引】' + opts.errorContext.note);
+      if (opts.errorContext.previousFiles && opts.errorContext.previousFiles.length) {
+        promptLines.push('上一版已生成文件：' + opts.errorContext.previousFiles.join('、'));
+      }
+      promptLines.push((opts.errorContext.fromQuality ? '【上一版质检未通过，请逐条按意见修改】\n' : '【报错处理与修改指引】') + opts.errorContext.note);
       promptLines.push('请结合以上最新指引重新完成任务，并在回复开头用「【本轮修改要点】」简明列出本轮修复或调整的部分。');
     }
 
@@ -744,7 +742,10 @@
         supervisorApproval: Boolean(opts.approvalContext && opts.approvalContext.bySupervisor),
         resumeFolderName: (opts.errorContext && opts.errorContext.resumeFolderName) || '',
         retryNote: (opts.errorContext && opts.errorContext.note) || '',
-        previousFolderName: (opts.reworkContext && opts.reworkContext.previousFolderName) || '',
+        previousFolderName: (opts.reworkContext && opts.reworkContext.previousFolderName) ||
+          (opts.errorContext && opts.errorContext.previousFolderName) || '',
+        qualityCheck: qualityCheck,
+        qualityRetry: Boolean(opts.errorContext && opts.errorContext.fromQuality),
       },
     };
   }
@@ -882,7 +883,7 @@
     };
 
     if (provider === 'agy_cli') {
-      throw new Error('Antigravity CLI 渠道需要通过本地服务 server.py 运行，请先双击 start.bat 启动最新版服务后重试。');
+      throw new Error('Antigravity CLI 渠道需要通过本地服务运行，请' + Workbench.host.restart + '后重试。');
     }
     if (ctx.agentPayload.task.inputs.length) {
       throw new Error('引用文件需要本地执行服务，请启动最新版工作台后重试。');
@@ -911,7 +912,7 @@
         parsed.errorReport = {
           title: '任务未完成，未能交付成品',
           reason: reason,
-          humanAction: '请通过 start.bat 启动本地服务，再点击「按说明重新执行」。',
+          humanAction: '请' + Workbench.host.restart + '，再点击「按说明重新执行」。',
         };
       }
     }
@@ -943,7 +944,7 @@
           }),
         });
       } catch (netErr) {
-        throw new Error('无法连接本地 server.py，请先重启 start.bat 后再测试 Antigravity CLI。');
+        throw new Error('无法连接本地 server.py，请' + Workbench.host.restart + '后再测试 Antigravity CLI。');
       }
       const data = await response.json().catch(function () { return null; });
       if (!response.ok) {
@@ -1004,7 +1005,7 @@
           }),
         });
       } catch (netErr) {
-        throw new Error('无法连接本地 server.py，请先重启 start.bat 后再拉取 Antigravity CLI 模型。');
+        throw new Error('无法连接本地 server.py，请' + Workbench.host.restart + '后再拉取 Antigravity CLI 模型。');
       }
       const data = await response.json().catch(function () { return null; });
       if (!response.ok) {
@@ -1152,7 +1153,7 @@
         out.push({ id: cleanId, label: label || cleanId });
       };
       // 确保热门 Z-Image-Turbo 始终在列表中便于快速选用
-      pushModel('fal-ai/z-image/turbo', 'Z-Image-Turbo (fal-ai/z-image/turbo)');
+      Workbench.modelCatalog.getPresetModels('fal').forEach(function (m) { pushModel(m.id, m.label); });
       rawList.forEach(function (m) {
         if (!m || typeof m !== 'object') return;
         const id = m.endpoint_id || m.id || '';
@@ -1331,6 +1332,18 @@
     }
   }
 
+  async function memberTrashApi(action, payload) {
+    const sync = Workbench.stateSync;
+    try {
+      if (sync && sync.ready) await sync.ensureSaved();
+    } catch (err) {
+      return { ok: false, offline: false, error: err.message };
+    }
+    const res = await postWorkspaceApi('/api/workspace/' + action, payload);
+    if (sync && sync.ready) await sync.pullLatest().catch(function () { /* 稍后的定时拉取会补上 */ });
+    return res;
+  }
+
   Workbench.workspace = {
     syncMember: function (member, logEvent, previousWorkspaceDir) {
       if (!member) return Promise.resolve({ ok: false });
@@ -1360,16 +1373,26 @@
         requireShowcase: Boolean(options && options.requireShowcase),
       });
     },
-    deleteWorkspace: function (workspaceDir, deleteFiles, memberMeta) {
+    // 只删员工、保留资料时，在文件夹里写归档说明
+    archiveWorkspace: function (workspaceDir, memberMeta) {
       if (!workspaceDir) return Promise.resolve({ ok: false });
       const meta = memberMeta || {};
       return postWorkspaceApi('/api/workspace/delete', {
         workspaceDir: workspaceDir,
-        deleteFiles: Boolean(deleteFiles),
         employeeId: meta.employeeId || '',
         memberId: meta.id || '',
         memberName: meta.name || '',
       });
+    },
+    // 员工回收站：名单和文件夹都由本地服务一起处理，成功后页面再取最新数据
+    trashMember: function (memberId, workspaceDir) {
+      return memberTrashApi('trash-member', { memberId: memberId, workspaceDir: workspaceDir });
+    },
+    restoreMember: function (trashId) {
+      return memberTrashApi('restore-member', { trashId: trashId });
+    },
+    purgeMembers: function (trashIds) {
+      return memberTrashApi('purge-members', { trashIds: trashIds });
     },
     fetchMemberIdRegistry: async function () {
       try {
@@ -1402,7 +1425,7 @@
         }
         return { ok: true, offline: false, groups: Array.isArray(data.groups) ? data.groups : [] };
       } catch (err) {
-        return { ok: false, offline: true, groups: [], error: '本地服务 server.py 未运行，请先通过 start.bat 启动。' };
+        return { ok: false, offline: true, groups: [], error: '本地服务 server.py 未运行，请' + Workbench.host.restart + '。' };
       }
     },
   };
@@ -1434,7 +1457,7 @@
       return {
         ok: true,
         supported: false,
-        reason: '请通过 start.bat 启动本地服务以查询反重力套餐剩余额度',
+        reason: '需要本地服务才能查询反重力套餐剩余额度，请' + Workbench.host.restart + '',
       };
     }
 
@@ -1479,23 +1502,23 @@
           }
         }
       } catch (e) {
-        return { ok: true, supported: false, reason: '受浏览器跨域限制，请启动 start.bat 查询余额' };
+        return { ok: true, supported: false, reason: '受浏览器跨域限制，需要本地服务才能查询余额，请' + Workbench.host.restart + '' };
       }
     }
 
     return { ok: true, supported: false, reason: '暂不支持查询余额' };
   }
 
-  // 后台持久化执行队列 & 后端定时调度同步接口（只要 server.py 黑窗口开着，刷新/关网页不中断）
+  // 后台持久化执行队列 & 后端定时调度同步接口（只要本地服务开着，刷新/关网页不中断）
   Workbench.agentJobs = {
     cancelRuns: async function (taskId, runs, options) {
       const reason = (options && options.reason) ? String(options.reason) : '';
       const resp = await fetch(resolveProxyEndpoint('/api/agent/cancel', null), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ taskId: taskId, runs: runs, reason: reason }),
+        body: JSON.stringify({ taskId: taskId, runs: runs, reason: reason, moveTo: (options && options.moveTo) || '' }),
       }).catch(function () {
-        throw new Error('无法连接本地服务确认取消，请启动 start.bat 后重试。');
+        throw new Error('无法连接本地服务确认取消，请' + Workbench.host.restart + '后重试。');
       });
       const data = await resp.json().catch(function () { return null; });
       if (!resp.ok || !data || !data.ok) {
@@ -1521,8 +1544,19 @@
       if (!health || !health.backgroundJobs) return { started: false, offline: true };
 
       if (options && options.onBackendSubmit) options.onBackendSubmit();
-      // 先把卡片上的执行记录存进本地服务，后台结算时才能找到它
-      if (Workbench.stateSync && Workbench.stateSync.ready) await Workbench.stateSync.flush();
+      // 先确认卡片上的执行记录已存进本地服务，再启动后台任务；否则做完了结果也回不到卡片上
+      if (Workbench.stateSync && Workbench.stateSync.ready) {
+        await Workbench.stateSync.ensureSaved().catch(function (err) {
+          throw new Error('后台任务没有启动：' + err.message);
+        });
+        const saved = Workbench.store.getTaskById(task.id);
+        const log = saved && (saved.executionLogs || []).find(function (entry) { return entry.id === logId; });
+        if (!log || log.status !== (roundResumeJobId ? 'awaiting_approval' : 'running')) {
+          const replaced = new Error('后台任务没有启动：任务刚被其他页面或后台更新，请查看最新内容后再执行。');
+          replaced.runReplaced = true;
+          throw replaced;
+        }
+      }
       const endpoint = roundResumeJobId ? '/api/agent/resume-rounds' : '/api/agent/start';
       const body = JSON.stringify(payload);
       for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -1535,7 +1569,13 @@
         const data = await resp.json().catch(function () { return null; });
         if (!resp.ok) {
           const msg = (data && data.error && (data.error.message || data.error)) || ('HTTP ' + resp.status);
-          throw new Error(msg);
+          const failure = new Error(msg);
+          // 启动前的最后确认没通过（已切断、换人、转审批）：卡片由本地服务改好了，取回来显示即可
+          failure.runReplaced = Boolean(data && data.error && data.error.code === 'launch_refused');
+          if (failure.runReplaced && Workbench.stateSync && Workbench.stateSync.ready) {
+            await Workbench.stateSync.pullLatest().catch(function () {});
+          }
+          throw failure;
         }
         if (data && data.ok && data.job) {
           // 马上刷新「有没有任务在跑」，关窗口时的提示才不会慢一拍
@@ -1602,7 +1642,7 @@
     hasProviderCredentials: hasProviderCredentials,
     isReady: isReady,
     executeTask: executeTask,
-    // 手动执行与本地服务定时派发共用同一份请求拼装（定时由 settlement.beginScheduledRun 调用）
+    // 手动执行与本地服务定时派发共用同一份请求拼装（自动派发由 launch-gate.js openRun 调用）
     buildAgentRequest: function (task, member, options) {
       return buildTaskExecutionContext(task, member, options).agentPayload;
     },

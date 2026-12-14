@@ -14,7 +14,11 @@ from unittest.mock import patch
 import agent.execution as execution
 import agent.net as agent_net
 import agent_runtime
-import server
+from backend import provider_config
+from backend import runtime as service_runtime
+from backend.execution import cancellation
+from backend.execution import job_queue
+from backend.scheduler import reconcile
 import state_store
 
 
@@ -28,7 +32,7 @@ class ManualStopTests(unittest.TestCase):
         self.runtime = self.workspaces / ".runtime"
         self.runtime.mkdir(parents=True, exist_ok=True)
         patches.enter_context(patch.multiple(
-            server,
+            service_runtime,
             WORKSPACES_ROOT=str(self.workspaces),
             RUNTIME_DIR=str(self.runtime),
             JOBS_FILE=str(self.runtime / "jobs.json"),
@@ -36,7 +40,7 @@ class ManualStopTests(unittest.TestCase):
             _job_cancel_events={},
             _runtime_initialized=True,
         ))
-        patches.enter_context(patch.object(server, "load_dotenv", return_value={}))
+        patches.enter_context(patch.object(service_runtime, "load_dotenv", return_value={}))
         state_store.init(str(self.runtime / "workbench.db"))
         self.addCleanup(lambda: state_store._conn.close())
 
@@ -146,14 +150,14 @@ class ManualStopTests(unittest.TestCase):
                 "executorType": "ai",
                 "executorName": "测试员工",
                 "jobId": "job_manualstop01",
-                "startedAt": server._now_ms() - 5000,
+                "startedAt": service_runtime._now_ms() - 5000,
                 "roundNumber": 1,
                 "stepNumber": 1,
             }],
             "createdAt": 1,
         }
         state_store.commit(
-            collections=[{"key": server.MEMBERS_KEY, "value": json.dumps([member]), "baseVersion": 0}],
+            collections=[{"key": provider_config.MEMBERS_KEY, "value": json.dumps([member]), "baseVersion": 0}],
             tasks=[{"id": "task_stop_1", "data": task, "baseVersion": 0}],
         )
 
@@ -164,8 +168,8 @@ class ManualStopTests(unittest.TestCase):
         (out_dir / "partial.txt").write_text("unfinished", encoding="utf-8")
 
         ev = threading.Event()
-        with server.RUNTIME_LOCK:
-            server._jobs_store["job_manualstop01"] = {
+        with service_runtime.RUNTIME_LOCK:
+            service_runtime._jobs_store["job_manualstop01"] = {
                 "jobId": "job_manualstop01",
                 "taskId": "task_stop_1",
                 "taskTitle": "长耗时任务",
@@ -176,13 +180,13 @@ class ManualStopTests(unittest.TestCase):
                 "folderName": folder_name,
                 "memberName": "测试员工",
                 "model": "mock-model",
-                "startedAt": server._now_ms() - 5000,
-                "updatedAt": server._now_ms(),
+                "startedAt": service_runtime._now_ms() - 5000,
+                "updatedAt": service_runtime._now_ms(),
                 "reconciledAt": 0,
             }
-            server._job_cancel_events["job_manualstop01"] = ev
+            service_runtime._job_cancel_events["job_manualstop01"] = ev
 
-        outcomes = server.cancel_agent_jobs(
+        outcomes = cancellation.cancel_agent_jobs(
             "task_stop_1",
             [{"jobId": "job_manualstop01", "logId": "log_stop_1"}],
             reason="manual_stop",
@@ -190,13 +194,13 @@ class ManualStopTests(unittest.TestCase):
         self.assertEqual(len(outcomes), 1)
         self.assertEqual(outcomes[0]["status"], "cancelling")
         self.assertTrue(ev.is_set())
-        with server.RUNTIME_LOCK:
-            cur = server._jobs_store["job_manualstop01"]
+        with service_runtime.RUNTIME_LOCK:
+            cur = service_runtime._jobs_store["job_manualstop01"]
             self.assertEqual(cur["cancelReason"], "manual_stop")
             self.assertIn("切断", cur["liveStage"])
             # 模拟后台线程捕获 AgentCancelled 后进入 finally 结算
-            server._settle_cancelled_job(cur)
-            server._job_cancel_events.pop("job_manualstop01", None)
+            job_queue._settle_cancelled_job(cur)
+            service_runtime._job_cancel_events.pop("job_manualstop01", None)
             self.assertEqual(cur["status"], "cancelled")
             self.assertEqual(cur["liveStage"], "已手动切断")
 
@@ -204,7 +208,7 @@ class ManualStopTests(unittest.TestCase):
         self.assertFalse((self.workspaces / "0001_test_ai" / "outputs" / folder_name).exists())
 
         # 后端自动结算到卡片：任务留在 in_progress，日志记为 manual_stop
-        server.reconcile_jobs_once()
+        reconcile.reconcile_jobs_once()
         updated_task, _ = state_store.get_task("task_stop_1")
         self.assertEqual(updated_task["status"], "in_progress")
         log = updated_task["executionLogs"][0]
@@ -213,9 +217,9 @@ class ManualStopTests(unittest.TestCase):
         self.assertEqual(log.get("summary"), "负责人手动切断本轮执行")
 
     def test_manual_stop_preserves_delivery_if_completed_just_before_cancel(self):
-        """竞态保护：切断请求到达前后台已完成交付，应保留成果并返回 delivered。"""
-        with server.RUNTIME_LOCK:
-            server._jobs_store["job_done_race"] = {
+        """竞态保护：切断请求到达前后台已执行完，只回 finished，成果交给统一结算。"""
+        with service_runtime.RUNTIME_LOCK:
+            service_runtime._jobs_store["job_done_race"] = {
                 "jobId": "job_done_race",
                 "taskId": "task_race",
                 "taskTitle": "竞态任务",
@@ -225,7 +229,7 @@ class ManualStopTests(unittest.TestCase):
                 "folderName": "20261210_135700_race_round1_step1",
                 "memberName": "测试员工",
                 "model": "mock-model",
-                "endedAt": server._now_ms(),
+                "endedAt": service_runtime._now_ms(),
                 "result": {
                     "text": "最终交付",
                     "showcaseFiles": ["结果展示/report.md"],
@@ -235,14 +239,14 @@ class ManualStopTests(unittest.TestCase):
                 },
             }
 
-        outcomes = server.cancel_agent_jobs(
+        outcomes = cancellation.cancel_agent_jobs(
             "task_race",
             [{"jobId": "job_done_race", "logId": "log_race"}],
             reason="manual_stop",
         )
         self.assertEqual(len(outcomes), 1)
-        self.assertEqual(outcomes[0]["status"], "delivered")
-        self.assertEqual(outcomes[0]["delivery"]["summary"], "切断确认前已完成交付")
+        self.assertEqual(outcomes[0]["status"], "finished")
+        self.assertEqual(service_runtime._jobs_store["job_done_race"]["status"], "completed")
 
 
 if __name__ == "__main__":

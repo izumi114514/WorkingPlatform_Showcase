@@ -15,33 +15,84 @@
       window.addEventListener('load', function () { navigator.serviceWorker.register('/sw.js').catch(function () {}); });
     }
   </script>
-  <link rel="stylesheet" href="src/styles/main.css?v=05004" />
+  <link rel="stylesheet" href="src/styles/main.css?v=05900" />
+  <script defer src="src/js/host.js?v=05800"></script>
   <script defer src="src/js/task-inputs.js?v=02863"></script>
   <!-- account.js 要在所有发请求的脚本之前：它给发往本地服务的请求带上账号名 -->
-  <script defer src="src/js/account.js?v=05001"></script>
+  <script defer src="src/js/account.js?v=05800"></script>
   <script defer src="src/js/app-presence.js?v=04910"></script>
-  <script defer src="src/js/state-sync.js?v=03400"></script>
-  <script defer src="src/js/store.js?v=05003"></script>
-  <script defer src="src/js/gemini.js?v=04994"></script>
+  <script defer src="src/js/state/merge.js?v=05800"></script>
+  <script defer src="src/js/state/sync.js?v=05801"></script>
+  <script defer src="src/js/model-catalog.js?v=05100"></script>
+  <script defer src="src/js/domain/constants.js?v=05800"></script>
+  <script defer src="src/js/domain/members/permissions.js?v=05800"></script>
+  <script defer src="src/js/domain/models/reasoning.js?v=05800"></script>
+  <script defer src="src/js/domain/tasks/delivery.js?v=05800"></script>
+  <script defer src="src/js/domain/execution/quality.js?v=05800"></script>
+  <script defer src="src/js/domain/members/registry.js?v=05800"></script>
+  <script defer src="src/js/state/storage.js?v=05800"></script>
+  <script defer src="src/js/domain/models/providers.js?v=05800"></script>
+  <script defer src="src/js/domain/members/members.js?v=05900"></script>
+  <script defer src="src/js/domain/tasks/categories.js?v=05800"></script>
+  <script defer src="src/js/domain/tasks/recurring.js?v=05900"></script>
+  <script defer src="src/js/domain/tasks/template-cycles.js?v=05900"></script>
+  <script defer src="src/js/domain/tasks/fields.js?v=05900"></script>
+  <script defer src="src/js/domain/tasks/numbering.js?v=05800"></script>
+  <script defer src="src/js/domain/tasks/archive.js?v=05900"></script>
+  <script defer src="src/js/state/migration.js?v=05800"></script>
+  <script defer src="src/js/domain/tasks/templates.js?v=05900"></script>
+  <script defer src="src/js/domain/tasks/tasks.js?v=05900"></script>
+  <script defer src="src/js/domain/tasks/groups.js?v=05800"></script>
+  <script defer src="src/js/domain/utilities/memos.js?v=05801"></script>
+  <script defer src="src/js/domain/projects/projects.js?v=05800"></script>
+  <script defer src="src/js/domain/execution/supervisor.js?v=05800"></script>
+  <script defer src="src/js/domain/tasks/review.js?v=05900"></script>
+  <script defer src="src/js/domain/tasks/lifecycle.js?v=05900"></script>
+  <script defer src="src/js/domain/execution/launch.js?v=05800"></script>
+  <script defer src="src/js/domain/execution/execution.js?v=05900"></script>
+  <script defer src="src/js/domain/execution/stop.js?v=05800"></script>
+  <script defer src="src/js/domain/execution/errors.js?v=05800"></script>
+  <script defer src="src/js/domain/execution/approval.js?v=05800"></script>
+  <script defer src="src/js/state/undo.js?v=05800"></script>
+  <script defer src="src/js/domain/models/media.js?v=05800"></script>
+  <script defer src="src/js/domain/utilities/preferences.js?v=05800"></script>
+  <script defer src="src/js/domain/members/trash.js?v=05800"></script>
+  <script defer src="src/js/domain/edits.js?v=05800"></script>
+  <script defer src="src/js/store.js?v=05900"></script>
+  <script defer src="src/js/gemini.js?v=05800"></script>
+  <script defer src="src/js/settlement.js?v=05900"></script>
+  <script defer src="src/js/launch-gate.js?v=05800"></script>
   <script defer src="src/js/narration-voices.js?v=02870"></script>
   <!-- 界面按板块拆分：core.js 最先、main.js 最后，其余顺序不限 -->
-  <script defer src="src/js/ui/core.js?v=05000"></script>
-  <script defer src="src/js/ui/dashboard.js?v=05001"></script>
-  <script defer src="src/js/ui/tools.js?v=04996"></script>
-  <script defer src="src/js/ui/market.js?v=05004"></script>
-  <script defer src="src/js/ui/board.js?v=05000"></script>
-  <script defer src="src/js/ui/members.js?v=04701"></script>
-  <script defer src="src/js/ui/project-library.js?v=04951"></script>
-  <script defer src="src/js/ui/prompt-library.js?v=04992"></script>
-  <script defer src="src/js/ui/settings.js?v=04993"></script>
-  <script defer src="src/js/ui/task-create.js?v=04990"></script>
-  <script defer src="src/js/ui/task-group.js?v=05003"></script>
-  <script defer src="src/js/ui/task-actions.js?v=04995"></script>
-  <script defer src="src/js/ui/task-history.js?v=05003"></script>
-  <script defer src="src/js/ui/task-modal.js?v=05003"></script>
-  <script defer src="src/js/ui/memo.js?v=04911"></script>
-  <script defer src="src/js/ui/main.js?v=04996"></script>
-  <script defer src="src/js/app.js?v=03400"></script>
+  <script defer src="src/js/ui/core.js?v=05800"></script>
+  <script defer src="src/js/ui/edit-form.js?v=05800"></script>
+  <script defer src="src/js/ui/task-editor/edit.js?v=05900"></script>
+  <script defer src="src/js/ui/task-detail/records.js?v=05800"></script>
+  <script defer src="src/js/ui/task-detail/info.js?v=05900"></script>
+  <script defer src="src/js/ui/task-detail/actions.js?v=05800"></script>
+  <script defer src="src/js/ui/task-detail/output.js?v=05800"></script>
+  <script defer src="src/js/ui/task-editor/schedule.js?v=05900"></script>
+  <script defer src="src/js/ui/board/notices.js?v=05800"></script>
+  <script defer src="src/js/ui/board/card.js?v=05900"></script>
+  <script defer src="src/js/ui/dashboard.js?v=05800"></script>
+  <script defer src="src/js/ui/tools.js?v=05800"></script>
+  <script defer src="src/js/ui/market.js?v=05800"></script>
+  <script defer src="src/js/ui/board/board.js?v=05800"></script>
+  <script defer src="src/js/ui/members/members.js?v=05800"></script>
+  <script defer src="src/js/ui/project-library.js?v=05800"></script>
+  <script defer src="src/js/ui/prompt-library.js?v=05800"></script>
+  <script defer src="src/js/ui/settings/settings.js?v=05800"></script>
+  <script defer src="src/js/ui/settings/desktop.js?v=05800"></script>
+  <script defer src="src/js/ui/task-editor/cycles.js?v=05900"></script>
+  <script defer src="src/js/ui/task-editor/create.js?v=05900"></script>
+  <script defer src="src/js/ui/task-group/editor.js?v=05800"></script>
+  <script defer src="src/js/ui/task-detail/execution.js?v=05900"></script>
+  <script defer src="src/js/ui/task-detail/quality.js?v=05800"></script>
+  <script defer src="src/js/ui/task-detail/history.js?v=05800"></script>
+  <script defer src="src/js/ui/task-detail/modal.js?v=05800"></script>
+  <script defer src="src/js/ui/memo.js?v=05801"></script>
+  <script defer src="src/js/ui/main.js?v=05900"></script>
+  <script defer src="src/js/app.js?v=05800"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -591,6 +642,7 @@
           </div>
 
           <div class="module-tools">
+            <button type="button" id="openMemberTrashBtn" class="btn btn-secondary btn-sm" hidden></button>
             <button type="button" id="openCreateMemberBtn" class="btn btn-primary btn-sm">
               + 新建人员档案
             </button>
@@ -779,7 +831,7 @@
               </div>
 
               <div id="marketOfflineBanner" class="market-banner-warn" hidden>
-                当前未连接到本地后端服务（server.py），无法后台自动抓取最新行情。请双击 start.bat 启动服务后刷新页面。
+                当前未连接到本地服务，无法自动抓取最新行情。请重新启动工作台后刷新页面。
               </div>
 
               <div class="market-dashboard-grid">
@@ -989,7 +1041,7 @@
                 <div class="memo-editor">
                   <div class="memo-editor-head">
                     <span id="memoEditorTitle" class="memo-editor-title"></span>
-                    <span id="memoEditorMeta" class="memo-editor-meta"></span>
+                    <span id="memoEditorMeta" class="memo-editor-meta" role="status"></span>
                   </div>
                   <textarea id="memoTextarea" class="memo-textarea" placeholder="在这里输入……第一行会作为左侧列表的标题" spellcheck="false" aria-label="备忘录内容"></textarea>
                   <div id="memoEmpty" class="memo-empty" hidden>还没有备忘录，点左侧「＋ 新建备忘录」开始记录。</div>
@@ -1063,6 +1115,9 @@
               </button>
               <button type="button" class="task-nav-item" data-settings-view="data">
                 <span class="task-nav-label">数据与备份</span>
+              </button>
+              <button type="button" class="task-nav-item" data-settings-view="desktop" hidden>
+                <span class="task-nav-label">软件</span>
               </button>
             </div>
           </nav>
@@ -1259,6 +1314,39 @@
               </dl>
               <p class="helper-text">备份包含任务、人员、类别、模板和各项设置（含模型接口密钥，请勿发给别人）；不包含员工工作目录里的交付文件。「导出任务清单」生成可用 Excel 打开的表格，不含密钥。</p>
               <div id="backupList" class="backup-list" aria-live="polite"></div>
+            </div>
+
+            <!-- 软件：只在桌面软件里显示 -->
+            <div class="settings-panel" data-settings-section="desktop">
+              <div class="settings-panel-head">
+                <div>
+                  <h3 class="settings-panel-title">软件</h3>
+                  <p class="settings-panel-desc">当前版本 <span id="desktopVersion"></span></p>
+                </div>
+                <div class="settings-panel-actions">
+                  <button type="button" id="desktopOpenDataBtn" class="btn btn-secondary btn-sm">打开数据文件夹</button>
+                </div>
+              </div>
+              <div class="settings-field-list">
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <label class="settings-field-name" for="desktopCloseAction">点关闭按钮时</label>
+                    <p class="settings-field-hint">缩到托盘后，定时任务和正在执行的任务会继续；要完全退出，右键托盘图标选「退出」。</p>
+                  </div>
+                  <select id="desktopCloseAction" class="compact-select settings-pref-select">
+                    <option value="tray">缩到托盘</option>
+                    <option value="quit">直接退出</option>
+                  </select>
+                </div>
+                <div class="settings-field">
+                  <div class="settings-field-text">
+                    <span class="settings-field-name">软件更新</span>
+                    <p id="desktopUpdateStatus" class="settings-field-hint" role="status"></p>
+                    <p id="desktopUpdateNotes" class="settings-field-hint" style="white-space: pre-line" hidden></p>
+                  </div>
+                  <button type="button" id="desktopUpdateBtn" class="btn btn-secondary btn-sm"></button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -1502,7 +1590,9 @@
       </div>
       <div class="modal-section template-picker-section">
         <div id="templateManagerKinds" class="segmented-picker" role="group" aria-label="模板类型">
-          <button type="button" class="seg-btn active" data-template-kind="task" aria-pressed="true">任务模板</button>
+          <button type="button" class="seg-btn active" data-template-kind="task" aria-pressed="true">全部任务模板</button>
+          <button type="button" class="seg-btn" data-template-kind="plain" aria-pressed="false">普通模板</button>
+          <button type="button" class="seg-btn" data-template-kind="cycle" aria-pressed="false">周期模板</button>
           <button type="button" class="seg-btn" data-template-kind="group" aria-pressed="false">模板组</button>
         </div>
         <div id="templateManagerList" class="template-picker-list"></div>
@@ -1730,6 +1820,22 @@
           <div id="groupRefList" class="group-ref-list"></div>
         </div>
 
+        <div class="form-group" id="libraryCheckRow" hidden>
+          <label class="field-label" for="libraryCheckProject">往期查重</label>
+          <div class="library-check-controls">
+            <select id="libraryCheckProject" class="field-input">
+              <option value="">不查重</option>
+            </select>
+            <span id="libraryCheckDetail" class="library-check-detail" hidden>
+              <input type="text" id="libraryCheckFolder" class="field-input" maxlength="120" placeholder="子文件夹，留空用步骤标题" aria-label="项目库里的子文件夹">
+              <label class="library-check-days">对比前
+                <input type="number" id="libraryCheckDays" class="field-input" min="1" max="14" step="1" value="2" aria-label="对比前几天">
+                天</label>
+            </span>
+          </div>
+          <p class="helper-text">仅「信息搜集与调研」类别的步骤可用。选了项目库后，AI 初选新闻时会调用「往期查重」工具，对比库里今天之前最近几天的 .md / .txt / .docx 稿件，把重复的条目剔除。往期稿件需要先同步到项目库。</p>
+        </div>
+
         <div class="field-row">
           <span class="field-label">优先级</span>
           <div class="priority-picker" id="createPriorityPicker" role="radiogroup" aria-label="优先级">
@@ -1774,6 +1880,8 @@
         </div>
 
         <div id="newTaskDeliveryContract" class="delivery-contract"></div>
+
+        <div id="newTaskQualityCheck" class="delivery-contract quality-check"></div>
 
         <div id="createAudioOutputModeRow" class="field-row" hidden>
           <span class="field-label" id="newTaskAudioOutputModeLabel">音频输出方式</span>
@@ -1838,7 +1946,7 @@
               <span class="schedule-sub-label">执行时间</span>
               <input type="datetime-local" id="createScheduleOnceInput" class="field-input schedule-dt-input" aria-label="单次定时执行时间" />
             </div>
-            <p class="helper-text">到达设定时间后自动触发执行（需保持工作台页面开启）。</p>
+            <p class="helper-text">由本地服务到点执行，浏览器可以关闭。</p>
           </div>
 
           <div id="createScheduleRecurBox" class="schedule-config-box" hidden>
@@ -1862,7 +1970,11 @@
               <select id="createScheduleMinute" class="compact-select" aria-label="几分"></select>
               <span class="schedule-suffix-text">执行</span>
             </div>
-            <p class="helper-text">按周期自动重复触发执行（需保持工作台页面开启）。</p>
+            <div id="createCycleOptions" class="schedule-inline-row">
+              <label>起始期号 <input id="createCycleStart" type="number" class="compact-select" min="1" max="99999999" step="1" value="1" /></label>
+              <label><input id="createCycleNow" type="checkbox" /> 立即执行第一期</label>
+            </div>
+            <p class="helper-text" id="createCycleHint">自动存入周期模板，由本地服务到点创建任务。立即执行会占用今天的计划。</p>
           </div>
 
           <p id="createScheduleError" class="form-error" hidden></p>
@@ -1901,6 +2013,7 @@
           <button id="taskTabInfo" type="button" role="tab" aria-selected="true" aria-controls="taskPanelInfo" data-task-tab="info">任务信息</button>
           <button id="taskTabHistory" type="button" role="tab" aria-selected="false" aria-controls="taskPanelHistory" data-task-tab="history" tabindex="-1">历程<span id="taskTabHistoryCount" class="task-tab-count" hidden></span></button>
           <button id="taskTabEdit" type="button" role="tab" aria-selected="false" aria-controls="taskPanelEdit" data-task-tab="edit" tabindex="-1">修改任务</button>
+          <button id="taskTabQuality" type="button" role="tab" aria-selected="false" aria-controls="taskPanelQuality" data-task-tab="quality" tabindex="-1">质检<span id="taskTabQualityCount" class="task-tab-count" hidden></span></button>
           <button id="taskTabApproval" type="button" role="tab" aria-selected="false" aria-controls="taskPanelApproval" data-task-tab="approval" tabindex="-1">审批<span id="taskTabApprovalCount" class="task-tab-count" hidden></span><span id="taskTabApprovalMarker" class="task-tab-marker is-approval" aria-hidden="true" hidden></span></button>
           <button id="taskTabError" type="button" role="tab" aria-selected="false" aria-controls="taskPanelError" data-task-tab="error" tabindex="-1">报错<span id="taskTabErrorCount" class="task-tab-count" hidden></span><span id="taskTabErrorMarker" class="task-tab-marker is-error" aria-hidden="true" hidden></span></button>
         </div>
@@ -1920,6 +2033,13 @@
           </div>
           <div id="modalHistoryTimeline" class="hist-list"></div>
         </div>
+      </section>
+
+      <!-- AI 质检记录：每次质检一条，最新在前 -->
+      <section id="taskPanelQuality" class="task-modal-panel" role="tabpanel" aria-labelledby="taskTabQuality" tabindex="0" hidden>
+        <p id="modalQualityEmpty" class="task-panel-empty"></p>
+        <div id="modalQualitySummaryBar" class="panel-record-summary" hidden></div>
+        <div id="modalQualityList" class="record-history-list"></div>
       </section>
 
       <!-- 权限审批申请详情与处理区（按时间倒序展示全部审批记录，最新在前） -->
@@ -2026,6 +2146,9 @@
               maxlength="2000"
             ></textarea>
             <div class="approval-btn-row">
+              <button type="button" id="viewQualityOutputBtn" class="btn btn-secondary" hidden>查看成品</button>
+              <button type="button" id="recheckQualityBtn" class="btn btn-secondary" hidden>只重新质检</button>
+              <button type="button" id="releaseQualityBtn" class="btn btn-secondary" hidden>✓ 仍然放行</button>
               <button type="button" id="resolveErrorManualBtn" class="btn btn-secondary">✓ 标记已人工接手</button>
               <button type="button" id="resolveErrorRewindBtn" class="btn btn-secondary" hidden>⤺ 从断点重新执行</button>
               <button type="button" id="resolveErrorRetryBtn" class="btn btn-danger-solid">↻ 按说明重新执行</button>
@@ -2154,6 +2277,8 @@
 
           <div id="modalDeliveryContract" class="delivery-contract"></div>
 
+          <div id="modalQualityCheck" class="delivery-contract quality-check"></div>
+
           <div id="modalAudioOutputModeRow" class="field-row" hidden>
             <span class="field-label" id="modalAudioOutputModeLabel">音频输出方式</span>
             <select id="modalAudioOutputModeSelect" class="field-select" aria-labelledby="modalAudioOutputModeLabel">
@@ -2243,6 +2368,7 @@
               </div>
             </div>
 
+            <p class="helper-text" id="modalCycleHint" hidden>保存后为此任务建立周期模板。后续期次在模板管理中调整。</p>
             <p id="modalScheduleError" class="form-error" hidden></p>
           </div>
 
@@ -2847,19 +2973,40 @@
             <span class="delete-ws-k">包含内容</span>
             <span id="deleteMemberWorkspaceMeta" class="delete-ws-v"></span>
           </div>
+          <div class="delete-ws-row">
+            <span class="delete-ws-k">相关任务</span>
+            <span id="deleteMemberImpact" class="delete-ws-v"></span>
+          </div>
         </div>
-        <p class="helper-text">提示：选择「保留档案资料」将在目录中写入归档说明并保留全部历史文件；选择「一并删除遗留资料」会彻底移除该员工目录。</p>
+        <p class="helper-text">提示：选择「保留档案资料」将在目录中写入归档说明并保留全部历史文件；选择「删除员工和资料」会把整个文件夹移进回收站，保留 7 天，期间可以恢复；历史任务里由 TA 交付的文件暂时打不开。</p>
+        <p id="deleteMemberError" class="form-error" role="alert" hidden></p>
 
         <div class="delete-confirm-footer">
           <button type="button" id="deleteMemberCancelBtn" class="btn btn-secondary">取消</button>
           <div class="delete-confirm-actions">
             <button type="button" id="deleteMemberKeepBtn" class="btn btn-secondary">仅删除员工（保留资料）</button>
-            <button type="button" id="deleteMemberPurgeBtn" class="btn btn-danger-solid">删除员工并删除遗留资料</button>
+            <button type="button" id="deleteMemberPurgeBtn" class="btn btn-danger-solid">删除员工和资料</button>
           </div>
         </div>
       </div>
     </div>
   </div>
+
+  <dialog id="memberTrashDialog" class="modal modal-confirm task-review-dialog" aria-labelledby="memberTrashTitle">
+    <div class="modal-header">
+      <h3 class="modal-title-text" id="memberTrashTitle">员工回收站</h3>
+      <form method="dialog"><button type="submit" class="icon-btn" aria-label="关闭员工回收站" autofocus>&times;</button></form>
+    </div>
+    <div class="modal-section">
+      <p class="helper-text group-rewind-help">删除的员工和资料保留 7 天，到期自动清空。恢复后，员工、资料和还没改派的任务都会回来。</p>
+      <div id="memberTrashList" class="group-rewind-list"></div>
+      <p id="memberTrashStatus" class="helper-text" role="status"></p>
+      <div class="modal-footer">
+        <span></span>
+        <button type="button" id="memberTrashPurgeAllBtn" class="btn btn-danger-solid">清空回收站</button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog id="taskSpaceDialog" class="modal task-review-dialog task-space-dialog" aria-labelledby="taskSpaceTitle">
     <div class="modal-header task-space-header">
@@ -3105,6 +3252,22 @@
   </dialog>
 
   <!-- 任务组「从断点重新执行」：勾选要重新执行的步骤，没勾的已完成步骤保留、执行时跳过 -->
+  <dialog id="editConflictDialog" class="modal modal-confirm task-review-dialog edit-conflict-dialog" aria-labelledby="editConflictTitle">
+    <form method="dialog">
+      <div class="modal-header">
+        <h3 id="editConflictTitle" class="modal-title-text">别处也改了同一处</h3>
+      </div>
+      <div class="modal-section">
+        <p class="helper-text group-rewind-help">下面这些内容，你在窗口里改了，别处也刚保存过。逐项选一个，其他修改会一起保存。</p>
+        <div id="editConflictList" class="group-rewind-list"></div>
+        <div class="modal-footer">
+          <button type="submit" value="cancel" class="btn btn-secondary">返回继续编辑</button>
+          <button type="submit" value="save" id="editConflictSaveBtn" class="btn btn-primary" disabled>按选择保存</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="groupRewindDialog" class="modal modal-confirm task-review-dialog group-rewind-dialog" aria-labelledby="groupRewindTitle">
     <form method="dialog">
       <div class="modal-header">

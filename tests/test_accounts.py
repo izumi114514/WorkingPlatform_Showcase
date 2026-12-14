@@ -20,6 +20,16 @@ from unittest.mock import Mock, patch
 import accounts
 import data_backup
 import server
+from backend import provider_config
+from backend import runtime as service_runtime
+from backend.execution import cancellation
+from backend.execution import job_queue
+from backend.execution import worker
+from backend.scheduler import dispatch
+from backend.scheduler import scheduling
+from backend.workspace import directories
+from backend.workspace import profiles
+import agent_runtime
 import state_store
 
 AI_MEMBER = {"id": "local", "name": "本地配音", "type": "ai", "modelMode": "local_tts",
@@ -34,15 +44,15 @@ class AccountTestBase(unittest.TestCase):
         self.legacy_root = self.temp / "workspaces"
         runtime = self.legacy_root / ".runtime"
         patches.enter_context(patch.multiple(
-            server, WORKSPACES_ROOT=str(self.legacy_root), RUNTIME_DIR=str(runtime),
+            service_runtime, WORKSPACES_ROOT=str(self.legacy_root), RUNTIME_DIR=str(runtime),
             JOBS_FILE=str(runtime / "jobs.json"), MEMBER_ID_REGISTRY_FILE=str(runtime / "member_id_registry.json"),
             STATE_DB_FILE=str(runtime / "workbench.db"), BACKUP_DIR=str(runtime / "backups"),
             ACCOUNTS_ROOT=str(self.temp / "accounts"),
             _jobs_store={}, _job_cancel_events={}, _runtime_initialized=True,
         ))
-        patches.enter_context(patch.object(server, "load_dotenv", return_value={}))
+        patches.enter_context(patch.object(service_runtime, "load_dotenv", return_value={}))
         self.thread = Mock()
-        patches.enter_context(patch.object(server, "threading", SimpleNamespace(
+        patches.enter_context(patch.object(worker, "threading", SimpleNamespace(
             Thread=self.thread, Event=threading.Event, get_ident=threading.get_ident)))
         state_store.init(str(runtime / "workbench.db"))
         self.addCleanup(self._close_dbs)
@@ -66,15 +76,15 @@ class AccountTestBase(unittest.TestCase):
                 "schedule": {"type": "once", "runAt": int(self.now.timestamp() * 1000) - 1000},
                 "executionLogs": [], "createdAt": 1, "numberingRule": "delivery"}
         state_store.commit(
-            collections=[{"key": server.MEMBERS_KEY, "value": json.dumps([AI_MEMBER]), "baseVersion": 0},
+            collections=[{"key": provider_config.MEMBERS_KEY, "value": json.dumps([AI_MEMBER]), "baseVersion": 0},
                          {"key": "workbench_error_test_injected_v1", "value": "1", "baseVersion": 0}],
             tasks=[{"id": "scheduled", "data": task, "baseVersion": 0}],
         )
 
     def finish_job(self, job_id):
-        with server.RUNTIME_LOCK:
-            job = server._jobs_store[job_id]
-            job.update(status="completed", endedAt=server._now_ms() + 1, updatedAt=server._now_ms() + 1,
+        with service_runtime.RUNTIME_LOCK:
+            job = service_runtime._jobs_store[job_id]
+            job.update(status="completed", endedAt=service_runtime._now_ms() + 1, updatedAt=service_runtime._now_ms() + 1,
                        result={"ok": True, "text": "成品", "files": ["结果展示/a.wav"], "toolSteps": [],
                                "agentUsed": True, "workspaceDir": job["workspaceDir"],
                                "folderName": job["folderName"]})
@@ -84,7 +94,7 @@ class AccountRegistryTests(AccountTestBase):
     def test_admin_keeps_the_original_locations(self):
         self.assertTrue(self.izumi.is_admin)
         self.assertEqual(self.izumi.workspaces_root, str(self.legacy_root))
-        self.assertEqual(self.izumi.db_file, server.STATE_DB_FILE)
+        self.assertEqual(self.izumi.db_file, service_runtime.STATE_DB_FILE)
         registry = json.loads((self.legacy_root / ".runtime" / "accounts.json").read_text(encoding="utf-8"))
         self.assertEqual([a["name"] for a in registry["accounts"]], ["izumi"])
 
@@ -131,17 +141,17 @@ class AccountIsolationTests(AccountTestBase):
             self.install_schedule("izumi 的任务")
         with accounts.use(bob):
             self.install_schedule("bob 的任务")
-            job, = server.check_due_scheduled_tasks_once(self.now)
+            job, = dispatch.check_due_scheduled_tasks_once(self.now)
             self.assertEqual(job["account"], "bob")
             self.assertTrue(job["folderName"])
             self.assertTrue((Path(bob.workspaces_root) / "local_voice" / "outputs" / job["folderName"]).is_dir())
             self.assertFalse((self.legacy_root / "local_voice").exists())
         # izumi 看不到 bob 的后台任务
         with accounts.use(self.izumi):
-            self.assertEqual(server.list_recent_jobs(), [])
-            self.assertIsNone(server.get_job_by_id(job["jobId"]))
+            self.assertEqual(job_queue.list_recent_jobs(), [])
+            self.assertIsNone(job_queue.get_job_by_id(job["jobId"]))
         self.finish_job(job["jobId"])
-        server.scheduler_tick(sweep=True)
+        scheduling.scheduler_tick(sweep=True)
         with accounts.use(bob):
             card = state_store.get_task("scheduled")[0]
             self.assertEqual(card["status"], "awaiting_review")
@@ -151,7 +161,7 @@ class AccountIsolationTests(AccountTestBase):
             card = state_store.get_task("scheduled")[0]
             self.assertEqual(card["title"], "izumi 的任务")
             self.assertTrue(card["executionLogs"])
-            izumi_jobs = server.list_recent_jobs()
+            izumi_jobs = job_queue.list_recent_jobs()
             self.assertEqual([j["account"] for j in izumi_jobs], ["izumi"])
             self.assertNotEqual(card["executionLogs"][0]["jobId"], job["jobId"])
 
@@ -160,42 +170,44 @@ class AccountIsolationTests(AccountTestBase):
         seen = {}
 
         def fake_run(**kwargs):
-            seen["members"] = server.store_members()
+            seen["members"] = [m["id"] for m in provider_config.store_members()]
             seen["account"] = accounts.current().name
             seen["root"] = kwargs["input_workspaces_root"]
             return {"ok": True, "text": "完成", "files": [], "toolSteps": []}
 
         with accounts.use(bob):
-            state_store.commit(collections=[{"key": server.MEMBERS_KEY, "value": json.dumps([AI_MEMBER]),
-                                             "baseVersion": 0}])
-            server.launch_background_agent_job(
+            state_store.commit(collections=[{"key": provider_config.MEMBERS_KEY, "value": json.dumps([AI_MEMBER]),
+                                             "baseVersion": 0}],
+                               tasks=[{"id": "t", "baseVersion": 0, "data": {
+                                   "id": "t", "title": "后台", "status": "in_progress", "executionLogs": [{"id": "log", "status": "running"}]}}])
+            worker.launch_background_agent_job(
                 {"task": {"id": "t", "title": "后台"}, "logId": "log", "member": AI_MEMBER}, {})
-        worker = self.thread.call_args.kwargs["target"]
-        with patch.object(server.agent_runtime, "run_agent_task", side_effect=fake_run):
-            worker()  # 在没有设定账号的线程里运行，和真实的后台线程一样
-        self.assertEqual(seen, {"members": [AI_MEMBER], "account": "bob", "root": bob.workspaces_root})
+        run_worker = self.thread.call_args.kwargs["target"]
+        with patch.object(agent_runtime, "run_agent_task", side_effect=fake_run):
+            run_worker()  # 在没有设定账号的线程里运行，和真实的后台线程一样
+        self.assertEqual(seen, {"members": [AI_MEMBER["id"]], "account": "bob", "root": bob.workspaces_root})
 
     def test_legacy_jobs_without_account_belong_to_izumi(self):
         bob = accounts.create("bob")
-        server._jobs_store["job_aaaaaaaaaaaa"] = {"jobId": "job_aaaaaaaaaaaa", "taskId": "t", "status": "completed",
+        service_runtime._jobs_store["job_aaaaaaaaaaaa"] = {"jobId": "job_aaaaaaaaaaaa", "taskId": "t", "status": "completed",
                                                   "startedAt": 1, "updatedAt": 1, "reconciledAt": 1}
         with accounts.use(self.izumi):
-            self.assertEqual(len(server.list_recent_jobs()), 1)
+            self.assertEqual(len(job_queue.list_recent_jobs()), 1)
         with accounts.use(bob):
-            self.assertEqual(server.list_recent_jobs(), [])
+            self.assertEqual(job_queue.list_recent_jobs(), [])
             with self.assertRaises(ValueError):
-                server.cancel_agent_jobs("t", [{"jobId": "job_aaaaaaaaaaaa"}])
+                cancellation.cancel_agent_jobs("t", [{"jobId": "job_aaaaaaaaaaaa"}])
 
     def test_member_workspaces_and_id_registry_are_per_account(self):
         bob = accounts.create("bob")
         with accounts.use(bob):
-            _, target = server.resolve_member_workspace("me")
-            server.upsert_member_id_registry({"employeeId": "7", "name": "鲍勃", "workspaceDir": "me"})
-            self.assertEqual(list(server.load_member_id_registry()["records"]), ["0007"])
+            _, target = directories.resolve_member_workspace("me")
+            profiles.upsert_member_id_registry({"employeeId": "7", "name": "鲍勃", "workspaceDir": "me"})
+            self.assertEqual(list(profiles.load_member_id_registry()["records"]), ["0007"])
         self.assertTrue(target.startswith(os.path.realpath(bob.workspaces_root)))
         with accounts.use(self.izumi):
-            self.assertEqual(server.load_member_id_registry()["records"], {})
-            _, target = server.resolve_member_workspace("me")
+            self.assertEqual(profiles.load_member_id_registry()["records"], {})
+            _, target = directories.resolve_member_workspace("me")
             self.assertTrue(target.startswith(os.path.realpath(str(self.legacy_root))))
 
     def test_daily_backup_runs_for_every_account(self):
@@ -203,7 +215,7 @@ class AccountIsolationTests(AccountTestBase):
         for acct in (self.izumi, bob):
             with accounts.use(acct):
                 state_store.commit(tasks=[{"id": "x", "data": {"id": "x"}, "baseVersion": 0}])
-        data_backup.init(lambda: server.account_paths().backup_dir, accounts=accounts)
+        data_backup.init(lambda: service_runtime.account_paths().backup_dir, accounts=accounts)
         data_backup.ensure_daily_backups()
         self.assertEqual(len(list(Path(self.izumi.backup_dir).glob("*-auto.db"))), 1)
         self.assertEqual(len(list(Path(bob.backup_dir).glob("*-auto.db"))), 1)
@@ -229,9 +241,9 @@ class HttpTests(AccountTestBase):
         if body is not None:
             headers["Content-Type"] = "application/json"
         if account:
-            headers[server.ACCOUNT_HEADER] = urllib.parse.quote(account)
+            headers[service_runtime.ACCOUNT_HEADER] = urllib.parse.quote(account)
         if cookie:
-            headers["Cookie"] = f"{server.ACCOUNT_COOKIE}={urllib.parse.quote(cookie)}"
+            headers["Cookie"] = f"{service_runtime.ACCOUNT_COOKIE}={urllib.parse.quote(cookie)}"
         conn.request(method, path, body=json.dumps(body) if body is not None else None, headers=headers)
         resp = conn.getresponse()
         data = resp.read()
@@ -264,7 +276,11 @@ class HttpTests(AccountTestBase):
         # 浏览器旧数据只导入管理员账号
         legacy = {"collections": {}, "tasks": [{"id": "legacy", "title": "旧浏览器"}]}
         status, data = self.call("POST", "/api/state/import", legacy, account="新同事")
-        self.assertEqual((status, data["imported"], data["tasks"]), (200, False, []))
+        self.assertEqual((status, data["imported"], data["alreadyImported"], data["tasks"]), (200, False, False, []))
+        # 普通账号先登录过，管理员仍能导入一次；再导入会说明已经迁移过
+        for expected in ((True, False), (False, True)):
+            data = self.call("POST", "/api/state/import", legacy, account="izumi")[1]
+            self.assertEqual((data["imported"], data["alreadyImported"]), expected)
         status, data = self.call("GET", "/api/data/info", account="新同事")
         self.assertEqual(data["account"], "新同事")
         self.assertTrue(data["backupDir"].startswith(str(self.temp / "accounts")))

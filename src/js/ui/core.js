@@ -1,6 +1,4 @@
 // 界面公共部分：跨板块共享的状态、页面元素缓存、时间与时长格式化、提示条、视图切换、定时控件、类别与指派下拉等。必须最先加载。
-// 由原 src/js/ui.js 拆出。各文件通过 Workbench.uiParts 共享：S 是跨文件共用的可变状态，
-// els 是页面元素缓存；用到其他文件的函数时，下方的转发函数会在调用时再去查找，不受加载顺序影响。
 (function (global) {
   'use strict';
 
@@ -8,14 +6,6 @@
   const U = (Workbench.uiParts = Workbench.uiParts || {});
   const S = (U.state = U.state || {});
 
-  // 来自其他文件的函数
-  function ensureMarketAutoTicker() { return U.ensureMarketAutoTicker.apply(this, arguments); }
-  function loadMarketDashboard() { return U.loadMarketDashboard.apply(this, arguments); }
-  function openTaskModal() { return U.openTaskModal.apply(this, arguments); }
-  function renderAll() { return U.renderAll.apply(this, arguments); }
-  function renderMarketDashboard() { return U.renderMarketDashboard.apply(this, arguments); }
-  function renderTemplateManagerList() { return U.renderTemplateManagerList.apply(this, arguments); }
-  function updateDashboardClock() { return U.updateDashboardClock.apply(this, arguments); }
 
   const els = {};
   S.currentView = 'all';
@@ -121,14 +111,6 @@
     };
   }
 
-  function getProviderConfigFromStore(provider) {
-    if (provider === 'agy_cli') return Workbench.store.getAgyCliConfig();
-    if (provider === 'deepseek') return Workbench.store.getDeepSeekConfig();
-    if (provider === 'openai') return Workbench.store.getOpenAIConfig();
-    if (provider === 'fal') return Workbench.store.getFalConfig();
-    if (provider === 'aliyun') return Workbench.store.getAliyunConfig();
-    return Workbench.store.getGeminiConfig();
-  }
   let toastTimer = null;
 
   function cacheElements() {
@@ -487,6 +469,7 @@
       newTaskCategory: document.getElementById('newTaskCategory'),
       newTaskReasoningEffort: document.getElementById('newTaskReasoningEffort'),
       newTaskDeliveryContract: document.getElementById('newTaskDeliveryContract'),
+      newTaskQualityCheck: document.getElementById('newTaskQualityCheck'),
       createAudioOutputModeRow: document.getElementById('createAudioOutputModeRow'),
       newTaskAudioOutputMode: document.getElementById('newTaskAudioOutputMode'),
       createRemotionModeRow: document.getElementById('createRemotionModeRow'),
@@ -599,6 +582,13 @@
       modalErrorCaption: document.getElementById('modalErrorCaption'),
       modalErrorRoundBadge: document.getElementById('modalErrorRoundBadge'),
       modalErrorHistoryList: document.getElementById('modalErrorHistoryList'),
+      taskTabQualityCount: document.getElementById('taskTabQualityCount'),
+      modalQualityEmpty: document.getElementById('modalQualityEmpty'),
+      modalQualitySummaryBar: document.getElementById('modalQualitySummaryBar'),
+      modalQualityList: document.getElementById('modalQualityList'),
+      viewQualityOutputBtn: document.getElementById('viewQualityOutputBtn'),
+      recheckQualityBtn: document.getElementById('recheckQualityBtn'),
+      releaseQualityBtn: document.getElementById('releaseQualityBtn'),
       taskTabErrorCount: document.getElementById('taskTabErrorCount'),
       taskTabErrorMarker: document.getElementById('taskTabErrorMarker'),
       modalErrorTime: document.getElementById('modalErrorTime'),
@@ -611,6 +601,14 @@
       resolveErrorManualBtn: document.getElementById('resolveErrorManualBtn'),
       resolveErrorRetryBtn: document.getElementById('resolveErrorRetryBtn'),
       resolveErrorRewindBtn: document.getElementById('resolveErrorRewindBtn'),
+      openMemberTrashBtn: document.getElementById('openMemberTrashBtn'),
+      memberTrashDialog: document.getElementById('memberTrashDialog'),
+      memberTrashList: document.getElementById('memberTrashList'),
+      memberTrashStatus: document.getElementById('memberTrashStatus'),
+      memberTrashPurgeAllBtn: document.getElementById('memberTrashPurgeAllBtn'),
+      editConflictDialog: document.getElementById('editConflictDialog'),
+      editConflictList: document.getElementById('editConflictList'),
+      editConflictSaveBtn: document.getElementById('editConflictSaveBtn'),
       groupRewindDialog: document.getElementById('groupRewindDialog'),
       groupRewindList: document.getElementById('groupRewindList'),
       groupRewindEditBtn: document.getElementById('groupRewindEditBtn'),
@@ -640,6 +638,11 @@
       groupRefRow: document.getElementById('groupRefRow'),
       groupRefList: document.getElementById('groupRefList'),
       groupRefMode: document.getElementById('groupRefMode'),
+      libraryCheckRow: document.getElementById('libraryCheckRow'),
+      libraryCheckProject: document.getElementById('libraryCheckProject'),
+      libraryCheckDetail: document.getElementById('libraryCheckDetail'),
+      libraryCheckFolder: document.getElementById('libraryCheckFolder'),
+      libraryCheckDays: document.getElementById('libraryCheckDays'),
       groupUseTemplateBtn: document.getElementById('groupUseTemplateBtn'),
       groupSaveTemplateBtn: document.getElementById('groupSaveTemplateBtn'),
       groupAutoWorkflowInput: document.getElementById('groupAutoWorkflowInput'),
@@ -665,6 +668,7 @@
       modalCategorySelect: document.getElementById('modalCategorySelect'),
       modalReasoningEffortSelect: document.getElementById('modalReasoningEffortSelect'),
       modalDeliveryContract: document.getElementById('modalDeliveryContract'),
+      modalQualityCheck: document.getElementById('modalQualityCheck'),
       modalAudioOutputModeRow: document.getElementById('modalAudioOutputModeRow'),
       modalAudioOutputModeSelect: document.getElementById('modalAudioOutputModeSelect'),
       modalRemotionModeRow: document.getElementById('modalRemotionModeRow'),
@@ -760,6 +764,8 @@
       deleteMemberMessage: document.getElementById('deleteMemberMessage'),
       deleteMemberWorkspacePath: document.getElementById('deleteMemberWorkspacePath'),
       deleteMemberWorkspaceMeta: document.getElementById('deleteMemberWorkspaceMeta'),
+      deleteMemberImpact: document.getElementById('deleteMemberImpact'),
+      deleteMemberError: document.getElementById('deleteMemberError'),
       deleteMemberCancelBtn: document.getElementById('deleteMemberCancelBtn'),
       deleteMemberKeepBtn: document.getElementById('deleteMemberKeepBtn'),
       deleteMemberPurgeBtn: document.getElementById('deleteMemberPurgeBtn'),
@@ -965,11 +971,26 @@
       (latest.jobId || latest.backendSubmissionAt));
   }
 
+  // 超过这个时间后台还没停下，就如实写「还没停下」，并允许再切一次
+  const STOP_SLOW_MS = 30000;
+
+  function stoppingText(since) {
+    const waited = Math.max(0, Date.now() - since);
+    return (waited < STOP_SLOW_MS ? '切断中 · 已等 ' : '还没停下 · 已等 ') + formatDuration(waited);
+  }
+
   function fillExecStatusPill(pillEl, log) {
     pillEl.innerHTML = '';
     pillEl.className = 'exec-status-pill ' + log.status;
 
-    if (log.status === 'running') {
+    if (Workbench.store.isRunStopping(log)) {
+      pillEl.className += ' stopping';
+      const text = document.createElement('span');
+      text.dataset.stopStart = String(log.stopRequest.at);
+      text.textContent = stoppingText(log.stopRequest.at);
+      pillEl.title = '已要求后台停下；停下之前不能重新执行或移动任务。';
+      pillEl.appendChild(text);
+    } else if (log.status === 'running') {
       const dot = document.createElement('span');
       dot.className = 'exec-pulse-dot';
       dot.setAttribute('aria-hidden', 'true');
@@ -977,7 +998,7 @@
 
       const text = document.createElement('span');
       text.dataset.liveStart = String(log.startedAt);
-      const label = log.rework || String(log.summary || '').startsWith('审核打回重做：') ? '重做中' : '进行中';
+      const label = log.rework || log.triggerType === 'quality_retry' || String(log.summary || '').startsWith('审核打回重做：') ? '重做中' : '进行中';
       text.dataset.livePrefix = label;
       const stage = log.liveStage ? String(log.liveStage).trim() : '';
       if (stage) {
@@ -997,145 +1018,17 @@
         ? ('已手动切断' + (log.durationMs ? (' · 用时 ' + formatDuration(log.durationMs)) : ''))
         : '本轮已取消';
     } else {
-      pillEl.textContent = '执行失败 · 用时 ' + formatDuration(log.durationMs);
+      pillEl.textContent = (log.qualityCheck ? (log.qualityCheck.status === 'failed' ? '质检未通过' : '质检没有完成') : '执行失败') + ' · 用时 ' + formatDuration(log.durationMs);
     }
-  }
-
-  function getScheduleControls(prefix) {
-    return {
-      onceCheck: els[prefix + 'ScheduleOnceCheck'],
-      recurCheck: els[prefix + 'ScheduleRecurCheck'],
-      onceBox: els[prefix + 'ScheduleOnceBox'],
-      onceInput: els[prefix + 'ScheduleOnceInput'],
-      recurBox: els[prefix + 'ScheduleRecurBox'],
-      freq: els[prefix + 'ScheduleFreq'],
-      weekday: els[prefix + 'ScheduleWeekday'],
-      monthDay: els[prefix + 'ScheduleMonthDay'],
-      hour: els[prefix + 'ScheduleHour'],
-      minute: els[prefix + 'ScheduleMinute'],
-      error: els[prefix + 'ScheduleError'],
-    };
-  }
-
-  function formatDatetimeLocalValue(ts) {
-    const d = new Date(ts);
-    const pad = function (n) { return n < 10 ? '0' + n : String(n); };
-    return (
-      d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) +
-      'T' + pad(d.getHours()) + ':' + pad(d.getMinutes())
-    );
-  }
-
-  function populateScheduleDropdowns() {
-    const pad = function (n) { return n < 10 ? '0' + n : String(n); };
-    ['create', 'modal'].forEach(function (prefix) {
-      const c = getScheduleControls(prefix);
-      c.monthDay.innerHTML = '';
-      for (let d = 1; d <= 31; d += 1) {
-        const opt = document.createElement('option');
-        opt.value = String(d);
-        opt.textContent = d + '日';
-        c.monthDay.appendChild(opt);
-      }
-
-      c.hour.innerHTML = '';
-      for (let h = 0; h <= 23; h += 1) {
-        const opt = document.createElement('option');
-        opt.value = String(h);
-        opt.textContent = pad(h) + '时';
-        c.hour.appendChild(opt);
-      }
-
-      c.minute.innerHTML = '';
-      for (let m = 0; m <= 59; m += 1) {
-        const opt = document.createElement('option');
-        opt.value = String(m);
-        opt.textContent = pad(m) + '分';
-        c.minute.appendChild(opt);
-      }
-    });
-  }
-
-  function syncScheduleControls(prefix) {
-    const c = getScheduleControls(prefix);
-    c.onceBox.hidden = !c.onceCheck.checked;
-    c.recurBox.hidden = !c.recurCheck.checked;
-    c.error.hidden = true;
-    if (c.recurCheck.checked) {
-      const freq = c.freq.value || 'daily';
-      c.weekday.hidden = freq !== 'weekly';
-      c.monthDay.hidden = freq !== 'monthly';
-    }
-  }
-
-  function applyScheduleToControls(prefix, schedule) {
-    const c = getScheduleControls(prefix);
-    c.error.hidden = true;
-    if (schedule && schedule.type === 'once') {
-      c.onceCheck.checked = true;
-      c.recurCheck.checked = false;
-      c.onceInput.value = formatDatetimeLocalValue(schedule.runAt);
-      c.freq.value = 'daily';
-      c.weekday.value = '1';
-      c.monthDay.value = '1';
-      c.hour.value = '9';
-      c.minute.value = '0';
-    } else if (schedule && schedule.type === 'recurring') {
-      c.onceCheck.checked = false;
-      c.recurCheck.checked = true;
-      c.onceInput.value = '';
-      c.freq.value = schedule.frequency || 'daily';
-      c.weekday.value = String(schedule.weekday || 1);
-      c.monthDay.value = String(schedule.dayOfMonth || 1);
-      c.hour.value = String(Number.isFinite(schedule.hour) ? schedule.hour : 9);
-      c.minute.value = String(Number.isFinite(schedule.minute) ? schedule.minute : 0);
-    } else {
-      c.onceCheck.checked = false;
-      c.recurCheck.checked = false;
-      c.onceInput.value = '';
-      c.freq.value = 'daily';
-      c.weekday.value = '1';
-      c.monthDay.value = '1';
-      c.hour.value = '9';
-      c.minute.value = '0';
-    }
-    syncScheduleControls(prefix);
-  }
-
-  function readScheduleFromControls(prefix) {
-    const c = getScheduleControls(prefix);
-    c.error.hidden = true;
-    if (c.onceCheck.checked) {
-      const val = (c.onceInput.value || '').trim();
-      const ts = val ? new Date(val).getTime() : NaN;
-      if (!val || !Number.isFinite(ts)) {
-        c.error.textContent = '请选择单次定时执行的日期和时间';
-        c.error.hidden = false;
-        c.onceInput.focus();
-        return { ok: false, schedule: null };
-      }
-      return { ok: true, schedule: { type: 'once', runAt: ts } };
-    }
-    if (c.recurCheck.checked) {
-      return {
-        ok: true,
-        schedule: {
-          type: 'recurring',
-          frequency: c.freq.value || 'daily',
-          weekday: parseInt(c.weekday.value, 10) || 1,
-          dayOfMonth: parseInt(c.monthDay.value, 10) || 1,
-          hour: parseInt(c.hour.value, 10) || 0,
-          minute: parseInt(c.minute.value, 10) || 0,
-        },
-      };
-    }
-    return { ok: true, schedule: null };
   }
 
   function startLiveTimerTicker() {
     if (liveTimerInterval) clearInterval(liveTimerInterval);
     liveTimerInterval = setInterval(function () {
-      updateDashboardClock();
+      U.updateDashboardClock();
+      document.querySelectorAll('[data-stop-start]').forEach(function (node) {
+        node.textContent = stoppingText(Number(node.dataset.stopStart));
+      });
       const nodes = document.querySelectorAll('[data-live-start]');
       if (!nodes.length) return;
       const now = Date.now();
@@ -1225,11 +1118,11 @@
     if (activeSub !== 'memo' && typeof U.flushMemoSave === 'function') U.flushMemoSave();
     if (activeSub === 'memo' && typeof U.renderMemos === 'function') U.renderMemos();
     if (activeSub === 'market') {
-      ensureMarketAutoTicker();
+      U.ensureMarketAutoTicker();
       if (!S.marketDataCache || Date.now() >= (S.marketDataCache.nextRefreshAt || 0)) {
-        loadMarketDashboard(false);
+        U.loadMarketDashboard(false);
       } else {
-        renderMarketDashboard(S.marketDataCache);
+        U.renderMarketDashboard(S.marketDataCache);
       }
     }
   }
@@ -1306,7 +1199,7 @@
     text.textContent = message;
     toast.appendChild(text);
 
-    if (opts.undoable) toast.appendChild(createUndoButton());
+    if (opts.undoable) appendUndoButton(toast, opts.undoToken);
 
     if (opts.errorTaskId) {
       const errorBtn = document.createElement('button');
@@ -1314,7 +1207,7 @@
       errorBtn.className = 'toast-undo';
       errorBtn.textContent = '查看处理';
       errorBtn.addEventListener('click', function () {
-        openTaskModal(opts.errorTaskId, { focusError: true });
+        U.openTaskModal(opts.errorTaskId, { focusError: true });
       });
       toast.appendChild(errorBtn);
     }
@@ -1330,22 +1223,28 @@
   }
 
   // 「撤销」：撤销后如果有卡片移回原列，移动提醒会注明「已撤销上一步操作」，不再另弹提示
-  function createUndoButton() {
+  function appendUndoButton(toast, token = Workbench.store.getUndoToken()) {
+    if (token === null || token !== Workbench.store.getUndoToken()) return;
     const undoBtn = document.createElement('button');
     undoBtn.type = 'button';
     undoBtn.className = 'toast-undo';
     undoBtn.textContent = '撤销';
     undoBtn.addEventListener('click', function () {
       const movesBefore = U.cardMoveCount || 0;
-      if (!Workbench.store.undo()) return;
+      if (!Workbench.store.undo(token)) {
+        // 只更新这一条过期提醒，保留其他提示上的有效按钮。
+        undoBtn.disabled = true;
+        undoBtn.textContent = '内容已更新，无法撤销';
+        return;
+      }
       const notice = undoBtn.closest('.toast');
       if (notice) notice.remove();
       if (typeof U.noteUndo === 'function') U.noteUndo();
-      renderAll();
-      if (!els.templateManagerBackdrop.hidden) renderTemplateManagerList();
+      U.renderAll();
+      if (!els.templateManagerBackdrop.hidden) U.renderTemplateManagerList();
       if ((U.cardMoveCount || 0) === movesBefore) showToast('已撤销上一步操作', { undoable: false });
     });
-    return undoBtn;
+    toast.appendChild(undoBtn);
   }
 
   // 卡片换列提醒：屏幕下方浮出，可同时显示多条，与普通提示互不覆盖。
@@ -1371,7 +1270,7 @@
       ? '「' + title + '」等 ' + count + ' 个任务已移动到「' + column + '」'
       : '「' + title + '」任务已移动到「' + column + '」') + (opts.extra ? ' · ' + opts.extra : '');
     notice.appendChild(text);
-    if (opts.undoable) notice.appendChild(createUndoButton());
+    if (opts.undoable) appendUndoButton(notice);
     els.toastContainer.insertBefore(notice, els.toastContainer.firstChild);
     const duration = toastDuration(opts.undoable);
     setTimeout(function () { notice.classList.add('is-leaving'); }, duration - MOVE_NOTICE_FADE_MS);
@@ -1410,7 +1309,7 @@
     notice.append(text, view);
     const open = function () {
       notice.remove();
-      if (Workbench.store.getTaskById(event.taskId)) openTaskModal(event.taskId);
+      if (Workbench.store.getTaskById(event.taskId)) U.openTaskModal(event.taskId);
     };
     notice.addEventListener('click', open);
     notice.addEventListener('keydown', function (e) {
@@ -1775,7 +1674,6 @@
   }
 
   Object.assign(U, {
-    applyScheduleToControls: applyScheduleToControls,
     applyTheme: applyTheme,
     applyUtilityView: applyUtilityView,
     applyView: applyView,
@@ -1786,7 +1684,6 @@
     els: els,
     expandedHistoryRounds: expandedHistoryRounds,
     fillExecStatusPill: fillExecStatusPill,
-    formatDatetimeLocalValue: formatDatetimeLocalValue,
     formatDuration: formatDuration,
     formatHeaderDate: formatHeaderDate,
     formatTime: formatTime,
@@ -1795,11 +1692,10 @@
     getCurrentSuccessfulExecution: getCurrentSuccessfulExecution,
     getLastSuccessfulExecution: getLastSuccessfulExecution,
     getLatestExecution: getLatestExecution,
-    getProviderConfigFromStore: getProviderConfigFromStore,
     getProviderMeta: getProviderMeta,
     getRework: getRework,
-    getScheduleControls: getScheduleControls,
     isTaskAiRunning: isTaskAiRunning,
+    STOP_SLOW_MS: STOP_SLOW_MS,
     populateAssigneeSelect: populateAssigneeSelect,
     populateCategorySelect: populateCategorySelect,
     populateTaskReasoningSelect: populateTaskReasoningSelect,
@@ -1807,8 +1703,6 @@
     renderDeliveryContractFields: renderDeliveryContractFields,
     readDeliveryContractFields: readDeliveryContractFields,
     populateParentTaskSelect: populateParentTaskSelect,
-    populateScheduleDropdowns: populateScheduleDropdowns,
-    readScheduleFromControls: readScheduleFromControls,
     renderAvatarContent: renderAvatarContent,
     renderGeminiStatusBadge: renderGeminiStatusBadge,
     runningAiTaskIds: runningAiTaskIds,
@@ -1819,7 +1713,6 @@
     canPlayCompletionChime: canPlayCompletionChime,
     showToast: showToast,
     startLiveTimerTicker: startLiveTimerTicker,
-    syncScheduleControls: syncScheduleControls,
     syncTaskLevelControls: syncTaskLevelControls,
   });
 })(window);

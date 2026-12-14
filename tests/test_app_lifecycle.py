@@ -6,6 +6,7 @@ import unittest
 
 import app_lifecycle
 import server
+from backend import runtime as service_runtime
 from test_accounts import AccountTestBase
 
 
@@ -105,9 +106,9 @@ class PresenceHttpTest(AccountTestBase):
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         self.addCleanup(self.httpd.server_close)
         self.addCleanup(self.httpd.shutdown)
-        old = server.APP_PRESENCE
-        server.APP_PRESENCE = app_lifecycle.Presence()
-        self.addCleanup(setattr, server, "APP_PRESENCE", old)
+        old = service_runtime.APP_PRESENCE
+        service_runtime.APP_PRESENCE = app_lifecycle.Presence()
+        self.addCleanup(setattr, service_runtime, "APP_PRESENCE", old)
 
     def post(self, path):
         conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=10)

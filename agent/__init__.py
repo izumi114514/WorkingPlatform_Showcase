@@ -7,6 +7,7 @@
            approval              审批判断、主管发布子任务
   工具层   tools_basic / tools_video / tools_narration
   生产渠道 channel_image / channel_tts / channel_wanx / channel_agy
+  交付质检 quality_check         成品做完后由另一位 AI 员工检查
   交付规则 delivery              交付回复解析、成品检查（工具层和渠道都会用）
   基础层   execution / sandbox / net
 

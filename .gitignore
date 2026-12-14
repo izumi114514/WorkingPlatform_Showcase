@@ -1,7 +1,7 @@
 # ===== 密钥与环境变量（.env.example 保留在仓库中）=====
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
 # ===== Python =====
 __pycache__/
@@ -38,6 +38,9 @@ workspaces/.runtime/server.log
 workspaces/.runtime/market_cache.json
 workspaces/.runtime/*.db-wal
 workspaces/.runtime/*.db-shm
+workspaces/.runtime/*.db-journal
+# 演示文件已逐项登记，忽略运行后新增的本地工作区文件。
+workspaces/
 # 管理员 izumi 以外各账号的数据库与员工目录（运行时数据）
 accounts/
 

@@ -1,6 +1,10 @@
 # WorkingPlatform · AI Agent 协同工作台（Showcase 展示版）
 
+**v0.59.0** · 支持周期模板、AI 质检、任务组往期查重、员工回收站及多窗口编辑冲突提示。
+
 面向作品展示与本地体验的多模型 AI Agent 协同工作台。产品以企业组织管理为架构，将不同模型、工具和权限封装为可管理的 AI 员工与 AI 主管，覆盖 **派发执行 → 工具调用 → 审批/手动切断/报错介入 → 硬性交付校验 → 待验收确认 → 项目归档** 的完整闭环。
+
+> **本地数据提醒**　请仅在自己的电脑上运行。演示账号默认关闭自动归档，保留原有看板状态。预置演示数据库受 Git 跟踪，运行后会写入你的修改和模型配置。请勿将使用后的数据库、备份或 `.env` 提交到公开仓库。演示数据已移除个人备忘录、本机路径、模型凭据和原始工具调用参数。
 
 > **展示版说明**：本仓库已预置演示账号 `izumi` 的脱敏数据（任务看板卡片与历程、13 名成员档案与头像、任务组与模板、固定提示词库、仪表盘自定义背景与账号头像），**所有 API Key 均已清空，历史大体积音视频产出目录未打包入库**，clone 下来即可快速启动浏览界面，填入任意一家自己的 API Key 即可实测完整执行链路。
 
@@ -58,9 +62,10 @@ cd WorkingPlatform_Showcase
 - **任务看板**：待做 / 进行中 / 待验收 / 已完成 / 历史任务卡片、自动任务组进度、执行历程
 - **人员与组织**：13 名 AI 员工与人类成员档案、职级（员工 / AI 主管）、三级权限与系统提示词
 - **项目库 → 提示词库**：已预置 8 份固定 `.txt` 产经新闻工作流提示词模板
+- **周期模板**　新建任务时勾选「周期性任务」，设定起始期号。可在「模板管理 → 周期模板」暂停计划、立即执行一期或查看往期。服务运行时才会派发。
 - **小工具 & 设置管理**：数据表盘、备忘录、工具清单与环境自检
 
-> **提示**：展示仓库为了控制体积（约 6.5 MB）未上传 `workspaces/*/outputs/` 里的历史视频、配音与配图文件，因此点击**历史旧卡片**上的「查看本次交付」或音视频预览会提示找不到本地文件，属正常现象。填入 API Key 后新建或重跑任意任务，即可在本地生成全新交付文件并完整预览。
+> **提示**：展示仓库为了控制体积未上传 `workspaces/*/outputs/` 里的历史视频、配音与配图文件，因此点击**历史旧卡片**上的「查看本次交付」或音视频预览会提示找不到本地文件，属正常现象。填入 API Key 后新建或重跑任意任务，即可在本地生成全新交付文件并完整预览。
 
 ---
 
@@ -108,12 +113,13 @@ cd WorkingPlatform_Showcase
 
 ```text
 WorkingPlatform_Showcase/
-├── start.bat / server.py        # 一键启动与本地 HTTP 服务、后台队列、定时/自动工作流调度
+├── start.bat / server.py        # 一键启动与本地 HTTP 服务入口
+├── backend/                     # 接口、后台队列、定时调度与工作目录
 ├── environment_check.py         # 环境自检（Showcase 版：Python + Node 必备，Remotion 按需）
 ├── agent_runtime.py / agent/    # 分层 AI 执行引擎（模型循环 / 工具 / 审批 / 沙盒 / 交付硬校验）
 ├── state_store.py / accounts.py # 本地 SQLite 乐观锁持久化与多账号隔离
-├── store_ops.py / store_ops.cjs # 服务端复用前端 store.js / settlement.js 业务规则
-├── index.html / src/            # 前端界面、状态机（store.js）与后台结算（settlement.js）
+├── store_ops.py / store_ops.cjs / store-scripts.cjs  # 前后端共享业务逻辑
+├── index.html / src/            # domain 业务规则、state 数据同步、ui 界面与 settlement 后台结算
 ├── remotion_studio/             # Remotion 动效视频工程与模板（按需 npm ci）
 ├── workspaces/                  # 预置脱敏后的 izumi 数据库、头像、员工档案与固定提示词库
 ├── tests/                       # Python 与 Node 自动化测试套件
@@ -127,6 +133,9 @@ WorkingPlatform_Showcase/
 python -m unittest discover -s tests -p "test_*.py"
 
 # Node 业务规则单元测试
-node tests/task-review.test.cjs
-node tests/group-partial-rerun.test.cjs
+$tests = (Get-ChildItem tests -Filter '*.test.cjs').FullName
+node --test $tests
+
+# 使用临时浏览器配置和模拟数据进行页面冒烟测试
+python -B tests/browser_smoke.py
 ```

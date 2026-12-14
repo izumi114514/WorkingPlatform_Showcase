@@ -18,7 +18,7 @@ from agent.net import _post_json
 from agent.execution import _execution
 from agent.delivery import TOOL_MARKUP, parse_delivery_reply, requires_word_file, showcase_file_problem, text_delivery_problem
 from agent.approval import check_tool_approval_needed
-from agent.tool_registry import GEMINI_MANAGER_TOOLS, GEMINI_TOOLS, OPENAI_MANAGER_TOOLS, OPENAI_TOOLS, TOOL_SPECS, execute_tool, summarize_tool_args, summarize_tool_result
+from agent.tool_registry import GEMINI_MANAGER_TOOLS, GEMINI_TOOLS, OPENAI_MANAGER_TOOLS, OPENAI_TOOLS, TOOL_SPECS, execute_tool, summarize_tool_args, summarize_tool_result, visible_tool_names
 
 
 MAX_AGENT_STEPS = 26
@@ -479,6 +479,8 @@ def _run_deepseek_loop(
         tool_rounds = start_round - 1 + round_checkpoint["extraRounds"]
     base_openai_tools = OPENAI_MANAGER_TOOLS if is_manager else OPENAI_TOOLS
     tool_specs = [t for t in OPENAI_TOOLS if t["function"]["name"] in RESEARCH_TOOLS] if research_only else base_openai_tools
+    visible = visible_tool_names()
+    tool_specs = [t for t in tool_specs if t["function"]["name"] in visible]
     allowed_tool_names = {t["function"]["name"] for t in tool_specs}
     markup_retries = 0
     for step_idx in range(start_round, tool_rounds + (1 if research_only else 2)):
@@ -722,6 +724,10 @@ def _run_gemini_loop(
         start_round = round_checkpoint["usedRounds"] + 1
         tool_rounds = start_round - 1 + round_checkpoint["extraRounds"]
     tool_specs = GEMINI_MANAGER_TOOLS if is_manager else GEMINI_TOOLS
+    visible = visible_tool_names()
+    tool_specs = [{"functionDeclarations": [
+        tool for tool in tool_specs[0]["functionDeclarations"] if tool["name"] in visible
+    ]}]
     if research_only:
         tool_specs = [{"functionDeclarations": [
             tool for tool in GEMINI_TOOLS[0]["functionDeclarations"] if tool["name"] in RESEARCH_TOOLS

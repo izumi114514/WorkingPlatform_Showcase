@@ -5,6 +5,7 @@ Piper 依赖的 onnxruntime 在 Windows 上无法从含中文的路径加载模�
 联接不可用时退回整份复制。
 """
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -23,13 +24,10 @@ def _is_ascii(path):
 
 
 def _candidate_roots():
-    roots = []
-    local = os.environ.get("LOCALAPPDATA")
-    if local:
-        roots.append(os.path.join(local, "WorkbenchPiper"))
-    temp = os.environ.get("TEMP") or tempfile.gettempdir()
-    roots.append(os.path.join(temp, "WorkbenchPiper"))
-    return roots
+    """名字带上本项目位置的编号，同一台电脑上的几份工作台各用各的；用户名是中文时用公共目录。"""
+    name = "WorkbenchPiper-" + hashlib.md5(os.path.normcase(PIPER_DIR).encode("utf-8")).hexdigest()[:10]
+    folders = [os.environ.get(key) for key in ("LOCALAPPDATA", "PROGRAMDATA", "PUBLIC")] + [tempfile.gettempdir()]
+    return [os.path.join(folder, name) for folder in folders if folder and _is_ascii(folder)]
 
 
 def resolve_workspace():

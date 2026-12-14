@@ -5,6 +5,381 @@
 ---
 
 
+## [v0.59.0 Showcase] - 2026-12-14（公开展示版同步）
+
+**修改者：Codex**
+
+- 同步 v0.50.4 之后的功能与修复，包括周期模板、AI 质检、往期查重、员工回收站、按记录撤销、多窗口保存及冲突处理。各项业务变更和关联文件见下方版本记录。
+- 保留公开版只需 Python 3.11+、Node.js 18+ 即可启动的特性。动效视频任务启动前检查 Remotion，缺少时给出安装提示。测试使用临时字体样本。
+- 保留演示账号、13 名成员、58 张卡片和 229 条执行记录。移除个人备忘录、天气位置、本机路径、连接详情及工具调用原始参数。清空模型凭据和自定义端点，压缩重建演示数据库。演示账号关闭自动归档，首次打开时保留既有卡片状态。
+- 验证了数据库完整性、卡片及执行记录数量、首次加载与调度候选。前端 142 项及 Chrome 冒烟通过。Python 测试共 243 项，包含单独复测的硬链接、字体、环境检测及使用已安装 Remotion 依赖的参数校验。
+- 展示版涉及 `README.md`、`.gitignore`、`environment_check.py`、`backend/execution/worker.py`、`tests/test_environment_check.py`、`tests/test_project_fonts.py`、`workspaces/.runtime/workbench.db`、开发规则及本日志。
+
+---
+
+## [v0.59.0] - 2026-12-14（单任务周期计划由模板生成各期）
+
+**修改者：Codex**
+
+- 新建周期任务直接保存为开启自动执行的模板，可设起始期号和立即执行。到期前不建新待做卡，交付进入待验收，重试和打回保留原期号。每期从模板读取最新设置，后续子任务不再自动关联原主任务。
+- 模板管理增加普通、周期筛选和启停、立即执行、往期记录。看板期号直达模板，任务详情可确认同步本期设置。手工套用只创建一次。删除或暂停模板停止生成，已有各期保留。立即执行占用今天尚未触发的计划，服务晚启动只补当天，短月按月末执行。
+- 本地服务调用共享业务模块，在同一次版本校验中登记模板进度和本期任务。中断后复用原卡，同模板执行和审批期间后续任务排队，待验收或报错不阻挡新一期。继续通过现有启动关口处理审批、人工提醒和后台任务。
+- 升级后旧版有效周期卡由服务首次巡检接续为模板，已有待做卡保留编号。旧模板默认关闭，不批量修改关闭、删除或归档的历史卡。任务组模板未加入周期调度。
+- 验证通过。Node 142 项。Python 全套 242 项中 241 项在沙盒通过，临时硬链接测试获准在沙盒外单独通过，最终复测调度及账号 49 项通过。Chrome 临时页面冒烟测试覆盖创建、启停、立即执行、看板跳转和历史详情。调度测试使用临时数据库和模拟后台，验证并发、生成后中断恢复、审批排队和释放。
+- 更新时重启本地服务并刷新所有打开的工作台页面。
+
+### 涉及文件
+
+- 调度与存储涉及 `backend/scheduler/dispatch.py`、`backend/api/handler.py`、`store_ops.py`、`store_ops.cjs`、`store-scripts.cjs`、`src/js/store.js` 和 `src/js/settlement.js`。
+- 业务层涉及 `src/js/domain/tasks/` 下的 `template-cycles.js`、`templates.js`、`recurring.js`、`fields.js`、`tasks.js`、`lifecycle.js`、`archive.js`、`review.js`，以及 `domain/execution/execution.js`、`domain/members/members.js`。
+- 界面涉及 `index.html`、`src/styles/main.css`、`src/js/ui/` 下的 `main.js`、`board/card.js`、`task-editor/{create,edit,schedule,cycles}.js` 和 `task-detail/{info,execution}.js`。
+- 测试与文档涉及 `tests/{task-rules,task-review,state-sync}.test.cjs`、`tests/test_dispatch.py`、`tests/browser_smoke.py`、`docs/rules/development-rules.md` 和本日志。
+
+---
+
+## [v0.58.1] - 2026-12-13（备忘录确认保存后再显示已保存）
+
+**修改者：Codex**
+
+- 备忘录停笔约 0.6 秒或离开输入框后显示「保存中…」，按条核对本地服务回执。连续编辑时，前一次成功不会提前确认新正文。
+- 提交失败时提示未保存并沿用同步器自动重试。另一页抢先保存不同正文时保留服务端版本，本页保留冲突草稿供复制，刷新或关闭前需自行复制。隐藏或关闭页面时先把输入交给同步器，关页提交仍不保证成功。
+- 验证通过。Node 137 项，Chrome 冒烟测试使用临时页面和模拟服务，覆盖保存提示、提交冲突与停笔前收到其他页面更新。同步单测覆盖旧回执、不同备忘录及失败重试。
+- 更新方式为刷新工作台页面。
+
+### 涉及文件
+
+- `index.html`、`src/js/state/sync.js`、`src/js/domain/utilities/memos.js`、`src/js/store.js`、`src/js/ui/memo.js`
+- `tests/state-sync.test.cjs`、`tests/browser_smoke.py`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+## [v0.58.0] - 2026-12-13（为桌面软件准备的设置入口）
+
+**修改者：Claude**
+
+- **原因**：数据位置、账号名、`start.bat` 等原来写死在各处，打包成软件只能在启动时临时改写，以后一改代码就可能坏。
+- **统一设置入口**：新增 `app_config.py`，数据位置、管理员账号名、初始模板、组件是否必须都能由外部指定。平时用 `start.bat` 启动，行为和数据位置不变。
+- **提示语**：约 30 处写死的「请启动 start.bat」改由 `host.js` 统一决定，软件里会说「退出并重新打开工作台」。
+- **跟随启动程序退出**：软件退出或意外崩溃时，后台服务会自己停下，不留残余进程。
+- **离线配音**：中文路径用的快捷目录改为每份工作台各用各的，不再互相抢；Windows 用户名是中文时也能用。
+- **软件设置页**：「设置管理 → 软件」可选关窗行为、检查更新，只在桌面软件里显示。
+- **验证**：新增 `tests/test_app_config.py` 4 项、`tests/host.test.cjs` 2 项。Python 240 项、Node 135 项和浏览器冒烟测试通过。
+- **更新方式**：重启本地服务并刷新页面。
+
+### 涉及文件
+
+- 新增 `app_config.py`、`src/js/host.js`、`src/js/ui/settings/desktop.js`、`tests/test_app_config.py`、`tests/host.test.cjs`
+- `server.py`、`accounts.py`、`app_lifecycle.py`、`environment_check.py`、`piper_tts.py`、`project_library.py`、`backend/`、`agent/tools_fonts.py`
+- `src/js/`、`index.html`、`offline.html`、`manifest.json`、`store-scripts.cjs`、`store_ops.cjs`、`docs/`
+
+---
+
+## [v0.57.0] - 2026-12-13（员工回收站）
+
+**修改者：Claude**
+
+- **问题**：删除员工和资料时是边删边算，删到一半出错，已经删掉的文件找不回来，员工却还在。
+- **要么全成功，要么不动**：现在先把整个文件夹一次移进回收站，再移除员工，两步都完成才提示「已删除」。有文件被打开、有任务在执行，或移除员工失败，员工和资料都保持原样，弹窗说明原因。
+- **可以恢复**：资料保留 7 天。人员板块有「回收站」入口（有内容时才显示），恢复后员工、资料、产出记录和还没改派的任务一起回来。
+- **清空**：可以单个彻底删除或清空全部，需要点两次确认。清空中断，下次自动接着清；到期自动清。
+- **意外中断**：服务在删除途中关闭，下次启动时会把文件夹放回原处，包括旧版本留下的半截文件夹。从备份恢复数据后也会整理一次。
+- **不变**：「仅删除员工（保留资料）」仍保留原目录，可以撤销。
+- **验证**：新增 `tests/test_member_trash.py` 8 项。在临时副本的真实页面里走过删除、恢复、彻底删除，也看过冲突选择窗口和「切断中」的显示。没有调用真实模型。
+- **更新方式**：重启本地服务并刷新页面。旧页面点删除资料时会提示先刷新。
+
+### 涉及文件
+
+- 新增 `src/js/domain/members/trash.js`、`backend/workspace/member_trash.py`、`tests/test_member_trash.py`
+- `backend/`、`src/js/`、`index.html`、`store-scripts.cjs`、`store_ops.cjs`
+- `tests/`、`docs/rules/`、`docs/logs/project-log.md`
+
+---
+
+## [v0.56.0] - 2026-12-13（统一的编辑底稿）
+
+**修改者：Claude**
+
+- **问题**：员工、任务组、模板和模型配置窗口保存时交的是整份表单。窗口开着时别处改过的内容（例如审批权限、步骤说明、密钥），一保存就被旧内容盖掉。只有普通任务窗口做过按字段保存。
+- **统一做法**：所有编辑窗口共用一套流程，只提交你改过的字段。窗口开着时，别处改了你没动过的内容，窗口会直接更新并提示。
+- **改了同一处时可以选**：弹出窗口逐项选「用我的」或「用最新的」，其他修改一起保存。以前要复制草稿、关掉重开。
+- **任务组**：两边改不同步骤、各加一步、一边调顺序，都会合在一起。窗口开着时步骤已经执行完的，执行结果保留。
+- **必须一起改的字段**：成员类型、模型、工作模式和推理强度作为一组；正文和绑定的提示词模板作为一组，不会拼出不匹配的组合。
+- **一起修好**：「修改任务组」页签里移除步骤，改为按最新步骤处理，不再用打开页签时的旧列表。绑定提示词模板的任务，正文预览载入后不再被当成你改过。没改任何内容就保存，提示「没有新的修改」。
+- **代码**：新建任务、编辑模板、编辑步骤原来各写一遍填表和读表，合成一份。以后新增编辑窗口只需登记字段，再提供填表和读表函数。
+- **验证**：新增 `tests/edits.test.cjs` 11 项，Node 133 项通过。`tests/browser_smoke.py` 增加员工、任务组、步骤、模板、模型配置的保存，以及冲突选择和提交瞬间撞上别处修改的检查。
+- **更新方式**：刷新页面即可；和 v0.55.0 一起更新时需要重启本地服务。
+
+### 涉及文件
+
+- 新增 `src/js/domain/edits.js`、`src/js/ui/edit-form.js`、`tests/edits.test.cjs`
+- `src/js/domain/`、`src/js/store.js`、`src/js/ui/`、`src/styles/main.css`、`index.html`、`store-scripts.cjs`
+- `tests/`、`README.md`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+## [v0.55.0] - 2026-12-13（启动关口与「切断中」）
+
+**修改者：Claude**
+
+- **切断看后台确认**：以前点切断后卡片立刻显示已切断，后台可能还在跑；任务刚好处在启动途中时，切断接口找不到后台任务，模型照样启动。现在先显示「切断中」，后台停下后才显示「已手动切断」。期间不能重新执行或移动；超过 30 秒显示「还没停下」。移动执行中的任务，也等后台停下后才移走。
+- **统一的启动关口**：定时、自动工作流、质检重做原来各写一份派发流程，用的是扫描时的旧权限和旧执行人。现在都走 `launch-gate.js`，登记执行记录的同一次保存里按最新数据决定启动、转审批、提醒真人或放弃。
+- **改权限后立即生效**：到点那一刻改成「向我申请」，会转审批，不再直接启动。质检重做也遵守。页面手里是旧权限或旧执行人时，服务端启动前会再核对一次。
+- **真人换成 AI 会补派**：提醒真人和占用当天名额现在一次写完。中途换成 AI 的，按新执行人启动，不会留下真人记录又占掉名额。
+- **质检重做遇到真人**：排上重做后执行人换成真人的，把质检意见交回负责人处理，成品保留。
+- **旧数据**：历史任务不改。升级前留下、还没写到卡片的提醒记录，落卡时会核对执行人。
+- **验证**：Node 123 项、Python 230 项通过（新增 4 + 7 项，覆盖启动途中切断、切断与启动同时发生、后台停下后移动、服务重启和记录丢失、改权限、换人），`tests/browser_smoke.py` 通过。没有调用真实模型。
+- **更新方式**：重启本地服务并刷新页面。
+
+### 涉及文件
+
+- 新增 `src/js/launch-gate.js`、`src/js/domain/execution/launch.js`、`src/js/domain/execution/stop.js`
+- `src/js/settlement.js`、`src/js/store.js`、`src/js/gemini.js`、`src/js/domain/execution/`、`src/js/domain/tasks/groups.js`、`src/js/ui/`、`src/styles/main.css`、`index.html`
+- `backend/scheduler/dispatch.py`、`backend/execution/`、`backend/api/`、`backend/provider_config.py`、`store_ops.cjs`、`store-scripts.cjs`
+- `tests/`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+## [v0.54.0] - 2026-12-13（按功能模块拆分代码）
+
+**修改者：Codex（拆分）、Claude（核对、补测试和文档）**
+
+- **目的**：`store.js`（6714 行）和 `server.py`（3901 行）太大，同一功能散在多个文件。这次只搬代码、不改功能，页面看起来和以前一样。
+- **业务规则**：`store.js` 拆成 `src/js/domain/`（任务、执行、人员、模型、项目、小工具）和 `src/js/state/`（同步、合并、存储、旧数据兼容、撤销）共 31 个文件。`store.js` 只剩对外入口，原有调用方式不变。加载清单在 `store-scripts.cjs`，本地服务和测试共用。
+- **界面**：按功能分到 `board/`、`task-editor/`、`task-detail/`、`task-group/`、`members/`、`settings/`。新建和编辑任务放到一起并共用定时控件。去掉 210 个跨文件转发函数，直接写 `U.名字()`。
+- **本地服务**：`server.py` 只管启动，接口、后台执行、定时调度、文件管理移到 `backend/`。
+- **唯一的行为调整**：本地服务没启动、由浏览器直接调用模型时，结果改走 `settlement.js` 的统一结算，不再在界面里另写一份审批、报错和交付规则。
+- **核对**：和拆分前逐个函数对比，前端 917 个函数、后端 152 个函数和类、29 个接口方法内容一致，其余差异都是上面说明的改动或路径调整。用两个账号真实数据的只读副本加载，拆分前后结果一致，历史任务没有变化。
+- **验证**：Node 119 项、Python 223 项通过，`tests/browser_smoke.py` 通过。在临时副本上启动真实服务，自动点击 480 种控件，没有脚本错误（复制按钮因测试浏览器禁用剪贴板除外）。没有调用真实模型执行任务。
+- **新增测试**：`tests/module-links.test.cjs` 检查跨文件调用写错名字、漏登记和页面漏加载脚本。
+- **已知未处理**：按字段保存目前只用在普通任务的编辑窗口。员工档案窗口实测仍会用旧内容覆盖其他页面的修改（如审批权限）；任务组、模板和模型配置窗口也是整份保存，有同样的隐患。
+- **更新方式**：重启本地服务并刷新页面。
+
+### 涉及文件
+
+- `src/js/store.js`、`src/js/settlement.js`、`src/js/domain/`、`src/js/state/`、`src/js/ui/`、`index.html`
+- `server.py`、`backend/`、`store_ops.cjs`、`store-scripts.cjs`
+- `tests/`、`AGENTS.md`、`README.md`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+## [v0.53.0] - 2026-12-13（编辑保存和主子任务验收）
+
+**修改者：Codex**
+
+- 修复旧编辑表单覆盖已同步标题、执行人和定时。按字段提交实际改动，冲突时保留已保存值及窗口草稿。等待服务确认后再关闭。
+- 主任务在审批、报错、质检或切断未处理时不能因子任务全部通过就进入验收。子任务重做立即重开主任务，归档移回和删除恢复也复核进度。
+- 周期子任务仅当期关联原主任务，下一期保持独立。不调整期数字段，不清洗旧记录。
+- 验证新增 8 项，Node 114 项通过。涉及 src/js/store.js、state-sync.js、ui/board.js、task-actions.js、task-modal.js、index.html、tests/state-sync.test.cjs、task-rules.test.cjs、开发规则及本日志。
+
+---
+
+## [v0.52.3] - 2026-12-12（改正周期任务归档提示）
+
+**修改者：Claude**
+
+- **问题**：归档已结束的一期时，单张提示「已暂停周期调度」，「全部归档」提示「周期任务不归档」。实际上本期已归档，下一期是另一张卡，仍会照常执行。
+- **修复**：已结束的一期归档或删除后，提示「下一期仍按计划执行」；没有下一期时也会说明。归档、删除等待执行的那一期，仍提示暂停或停止。任务详情里的定时说明同样改正。只改提示，调度规则不变。
+- **验证**：新增 Node 测试 1 项，Node 全部 106 项通过。更新后刷新页面即可。
+
+### 涉及文件
+
+- `src/js/store.js`、`src/js/ui/` 下的 `task-actions.js`、`board.js`、`task-modal.js`
+- `tests/task-rules.test.cjs`、`index.html`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+## [v0.52.2] - 2026-12-12（修复旧模板带入过期时间、删除员工误报已清理）
+
+**修改者：Claude**
+
+- **旧模板**：单次定时已过的模板，「直接创建」只建卡不带时间并提示；「选用并新建」会提示原时间已过，要重新选时间或取消定时。模板列表在定时后面标「（已过）」。周期规则不受影响。
+- **删除员工并清理资料**：改为先删文件夹，成功后才移除员工。本地服务没响应或有文件被占用时，员工和文件夹都保留，弹窗里写明原因，可以直接重试。
+- **执行中的保护**：有任务正在这位员工的文件夹里执行时，不允许清理资料。
+- **影响提示**：删除弹窗新增「相关任务」，列出正在执行、定时或周期计划、其他未完成的数量，以及组内步骤或质检用到这位员工的任务数。
+- **验证**：新增 Node 测试 3 项、Python 测试 2 项。Node 全部 105 项通过；Python 共 223 项，仅字体测试因独立目录缺少 `runtime` 字体文件失败。用演示数据在浏览器里核对了过期模板提示，以及文件被占用时删除失败、关闭后重试成功。
+- **更新后**：需要重启 `start.bat` 并刷新页面。
+
+### 涉及文件
+
+- `server.py`、`src/js/store.js`、`src/js/ui/` 下的 `core.js`、`members.js`、`task-create.js`、`task-group.js`
+- `tests/task-rules.test.cjs`、`tests/test_manual_stop.py`
+- `index.html`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+## [v0.52.1] - 2026-12-12（修复保存失败仍启动、切断跳过质检和旧数据迁移被挡）
+
+**修改者：Claude**
+
+- **启动后台任务**：先确认执行记录已存进本地服务再启动。没存上就不启动，并在卡片上写明原因；记录被其他页面的更新取代时也不启动。服务端收到请求时再核对一次。
+- **退出、备份和清理**：改动没存上时，手动备份、恢复备份和清理产出会停下并提示；退出或切换账号会先问是否放弃未保存的改动。
+- **切断和移动**：点确认时后台已经执行完的，交给正常流程结算。质检没通过、等待审批、报错和主管派发的子任务都会保留，不再被当成合格交付。这时移动不会执行，需要看过结果再移。移走质检没通过的任务时，做出的文件保留。
+- **旧数据迁移**：普通账号先登录不再写「已迁移」标记，管理员之后登录仍会自动迁移。已被误标记的浏览器不会自动补迁，旧数据仍在浏览器里。
+- **验证**：新增 Node 测试 7 项、Python 测试 9 项。Node 全部 102 项通过；Python 共 221 项，其中 1 项字体测试因独立目录缺少 `runtime` 字体文件失败，改动前同样失败。用演示数据和模拟模型在浏览器里核对了断线时不启动、切断时质检不合格的结果保留。没有真实调用模型。
+- **更新后**：需要重启 `start.bat` 并刷新所有打开的页面。
+
+### 涉及文件
+
+- `server.py`、`src/js/state-sync.js`、`src/js/gemini.js`、`src/js/store.js`、`src/js/account.js`
+- `src/js/ui/` 下的 `task-actions.js`、`board.js`、`settings.js`
+- `tests/state-sync.test.cjs`、`tests/task-rules.test.cjs`、`tests/test_dispatch.py`、`tests/test_manual_stop.py`、`tests/test_accounts.py`
+- `index.html`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+## [v0.52.0] - 2026-12-12（修复子任务验收、主管评议、定时派发和模板复制的 8 个问题）
+
+**修改者：Claude**
+
+- **子任务验收**：没做完就归档的子任务不再算完成，主任务会继续等它，卡片上提示「有 N 条子任务未验收就归档了」并可直接去处理。没有归档来源记录的旧卡片仍算已验收。
+- **主任务提交**：还有子任务没验收时，人工主任务不能提交或确认验收，会提示还差几条。子任务改挂到别的主任务后，新旧两个主任务都重算进度。
+- **主管评议**：评议进行中遇到数据同步，不再被误判为「页面关闭时中断」。超过 2 分钟没有结论才转给负责人。
+- **定时派发**：派发前按最新卡片和人员再确认一次，已手动执行、改期或取消计划的不再派发，换了人的按新执行人派发。到点提醒和「向我申请」的任务同样处理。
+- **模板和周期任务**：按模板「直接创建」不再丢绑定文件和视频模式，周期任务下一期不再丢视频模式。两处与「存为模板」共用一份设置清单。
+- **验证**：新增 Node 测试 10 项、Python 测试 5 项，含撤销改挂时新旧主任务一起恢复。Node 全部 95 项通过；Python 共 212 项，其中 1 项字体测试失败，原因是独立目录里没有 `runtime` 字体文件，改动前同样失败。用空白演示数据在浏览器里核对了归档提示、提交拦截、「去处理」和模板直接创建。没有真实调用模型，主管评议和定时派发只用模拟数据测过。
+- **更新后**：需要重启 `start.bat`，定时派发的修改才生效。
+
+### 涉及文件
+
+- `src/js/store.js`、`src/js/settlement.js`、`server.py`、`store_ops.cjs`
+- `src/js/ui/` 下的 `board.js`、`task-actions.js`、`task-create.js`、`task-modal.js`
+- `tests/task-rules.test.cjs`（新增）、`tests/test_dispatch.py`
+- `index.html`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+## [v0.51.3] - 2026-12-12（撤销仅影响本次操作）
+
+**修改者：Codex**
+
+- **修复**：移除整份工作台快照恢复。撤销只核对并恢复本次操作涉及的记录，包括父子联动、周期下一期和批量归档。过期的撤销按钮不会影响新操作，后台已更新的目标也不会被旧内容覆盖。保留单步撤销。
+- **数据保护**：页面只为明确登记的任务提交删除请求。撤销和失败重试按任务 ID 检查改动，避免把其他任务加载时补齐的字段一起写回。未改变数据库结构。
+- **验证**：新增 11 项撤销和删除测试，含模拟点击旧提醒、后台交付及产出索引更新、删除冲突、父子任务、周期任务、人员、类别、模板和备忘录。85 项 Node 测试与 68 项相关 Python 测试通过。另用两个模拟页面连接临时 SQLite 数据库，重新加载验证撤销和并发编辑的结果。更新后刷新所有打开的工作台页面。
+- **涉及文件**：`src/js/store.js`、`src/js/state-sync.js`、`src/js/ui/core.js`、`src/js/ui/members.js`、`index.html`、`tests/state-sync.test.cjs`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`。
+
+---
+
+## [v0.51.2] - 2026-12-12（保护轮询期间的本地编辑）
+
+**修改者：Codex**
+
+- **修复**：后台更新返回前，页面刚保存的正文或设置可能被覆盖。轮询和提交冲突现在共用合并逻辑，并在处理轮询响应前等候正在提交的写入。写入失败后，单次拉取成功不会提前消除未保存提示。
+- **验证**：新增 7 项同步测试，覆盖不同字段合并、同字段冲突、删除、设置、提交与轮询交错、断线补存和 409 回声。Node 全部 74 项通过。
+- **涉及文件**：`src/js/state-sync.js`、`tests/state-sync.test.cjs`、`index.html`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`。
+
+---
+
+## [v0.51.1] - 2026-12-12（「质检」页签补上内边距）
+
+**修改者：Claude**
+
+- **问题**：任务详情「质检」页签的汇总文字和记录卡片贴着弹窗边缘，和「审批」「报错」页签不一致。v0.51.0 新增页签时漏加了共用的留白规则。
+- **修复（`src/styles/main.css`）**：把「质检」页签加进「审批 / 报错」共用的内边距和空状态规则，`index.html` 的样式版本升到 `?v=05101`。只改样式，刷新页面即可看到。
+- **验证**：在只含虚构数据的临时副本里，对比了修改前后的「质检」页签（有记录和没有记录两种情况）。
+
+### 涉及文件
+
+- `src/styles/main.css`、`index.html`、`docs/logs/project-log.md`
+
+---
+
+
+## [v0.51.0] - 2026-12-12（新增 AI 质检：交付前由另一位 AI 员工检查成品）
+
+**修改者：Claude**
+
+- **质检设置**：「交付要求」下方可选质检员、不合格时怎么办（报错给我 / 自动提供修改意见并重做，1～3 次）和质检重点。单个任务、任务组每一步和模板都能设，默认不质检，旧任务不受影响。
+- **检查方式**：能直接看的图片、音频、视频、PDF 交给模型看；看不了的换成抽画面、转文字、提取文字。质检员能看什么按模型信息表判断。没查到的成品、质检自身出错都不会放行。
+- **不合格处理**：自动重做会带上修改意见和上一版文字内容，次数用完转给负责人；报错页签新增「查看成品」「只重新质检」「仍然放行」。
+- **质检记录**：任务详情新增「质检」页签，「历程」里有质检标签可跳转，成品目录的「过程资料」里另存一份质检报告。
+- **限制**：人工提交的结果不质检；Office 文件只核对文字、不看排版；设了质检的任务必须启动本地服务才能执行。更新后要重启 `start.bat`，否则后台不会质检，任务会转给负责人。
+- **验证**：新增 Node 单测 17 项、Python 单测 17 项，连同原有的共 67 项和 207 项全部通过。用临时副本和模拟模型在浏览器里走通了通过、自动重做、次数用完、重新质检、放行、手动切断、任务组和离线拦截。另用一张合成图通过 Antigravity CLI 真实质检两次，结论都正确。Gemini、DeepSeek 的接口只用模拟回复测过，没有真实调用。
+
+### 涉及文件
+
+- `agent/quality_check.py`、`src/js/ui/quality.js`（新增）
+- `server.py`、`agent_runtime.py`、`agent/__init__.py`、`store_ops.cjs`
+- `src/js/store.js`、`src/js/settlement.js`、`src/js/gemini.js`、`src/js/model-catalog.js`
+- `src/js/ui/` 下的 `core.js`、`main.js`、`board.js`、`task-actions.js`、`task-create.js`、`task-group.js`、`task-history.js`、`task-modal.js`
+- `index.html`、`src/styles/main.css`
+- `tests/quality-check.test.cjs`、`tests/test_quality_check.py`（新增）
+- `docs/rules/development-rules.md`、`docs/rules/agent-execution-standards.md`、`docs/logs/project-log.md`
+
+---
+
+
+## [v0.50.8] - 2026-12-12（散落的模型信息合并到模型信息表）
+
+**修改者：Claude**
+
+- **起因**：v0.50.7 新建了模型信息表，但推理档位对照表、厂商判断等仍写在 `store.js` 和界面代码里，同一类信息分散在多处。
+- **合并到 `src/js/model-catalog.js`**：厂商名称与按名字判断厂商的规则、Gemini 和通义的推理档位对照表、批量生图可用模型与默认顺序（原在 `store.js`）；万相视频和 fal 的预设清单（原在 `gemini.js`）；绑定模型时推荐员工模式的规则（原在 `members.js`）；生图价格说明（原在 `tools.js`）。原位置已删除，改为查表。
+- **不变的部分**：`store.js` 对外的函数名和返回内容不变；已启用模型、拉取和探测到的档位仍由 `store.js` 管理。功能和界面没有变化。
+- **遗留**：后台 `agent/tools_image.py` 的生图模型识别规则和 `fal_image.py` 的模型别名仍是 Python 自己的一份，本次未动。
+- **验证**：用 402 个模型名（当前账号拉取到的加上构造的边界名字）对比合并前后的厂商、档位、显示名、员工模式、生图说明等，共 5640 次，全部一致。Node 单测 50 项（新增 2 项）、Python 单测 190 项全部通过。用不含真实数据的临时副本在浏览器里核对了生图设置和员工绑定模型。
+
+### 涉及文件
+
+- `src/js/model-catalog.js`、`src/js/store.js`、`src/js/gemini.js`、`src/js/ui/members.js`、`src/js/ui/tools.js`、`index.html`
+- `tests/model-catalog.test.cjs`、`tests/task-review.test.cjs`、`tests/library-check.test.cjs`、`tests/group-partial-rerun.test.cjs`
+- `docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+
+## [v0.50.7] - 2026-12-12（新增模型信息表：登记已启用模型能接收和输出什么）
+
+**修改者：Claude**
+
+- **起因**：准备做 AI 质检，需要知道哪个模型能看图、听音频、看视频；厂商的拉取接口只返回模型名称。
+- **模型信息表（`src/js/model-catalog.js`）**：按官方文档登记当前已启用的 14 个模型，包含类型、可接收 / 输出的内容、文件大小限制、依据链接和核对日期。没登记的模型显示「未登记」，不按名字猜。浏览器和本地服务（`store_ops.cjs`）共用。
+- **核对结果**：能按要求评判内容的对话模型共 6 个。Gemini 4 Neon / Hydrogen 支持图片、音频、视频和文档；DeepSeek Flash 支持图片；DeepSeek V4 Pro 只支持文字；Antigravity CLI 的两个模型按支持图片登记，音频、视频和文档未确认。
+- **配置模型（`src/js/ui/settings.js`）**：每个已启用模型下面多一行「模型能力」，悬停看限制和依据。
+- **验证**：新增 `tests/model-catalog.test.cjs` 4 项；Node 单测 48 项、Python 单测 190 项全部通过。用不含真实数据的临时副本在浏览器里检查了 Gemini 模型列表的显示。能力来自文档，没有实际向模型发送图片或音视频。
+
+### 涉及文件
+
+- `src/js/model-catalog.js`、`src/js/ui/settings.js`、`store_ops.cjs`、`index.html`
+- `tests/model-catalog.test.cjs`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+
+## [v0.50.6] - 2026-12-12（往期查重只在「信息搜集与调研」类别的步骤出现）
+
+**修改者：Claude**
+
+- **规则（`src/js/store.js`）**：新增 `isInfoResearchCategory()`（认内置类别 `cat_info_research`，也认用户自建的同名类别）和 `groupStepLibraryCheck()`；步骤类别不是「信息搜集与调研」时，查重绑定不带进执行请求，步骤列表也不显示。
+- **编辑窗（`src/js/ui/task-group.js`、`src/js/ui/task-create.js`、`index.html`）**：「往期查重」只在任务组步骤、且类别选了「信息搜集与调研」时显示，切换类别即时显示 / 隐藏，换成别的类别保存时清掉绑定；说明文字注明适用类别。
+- **验证**：`tests/library-check.test.cjs` 增加 2 项（按类别带绑定、自建同名类别）；Node 单测 44 项、Python 单测 190 项全部通过。浏览器里检查了不选类别 / 日常事务时隐藏、信息搜集与调研时显示、单个任务不显示。用户「每日产经新闻」模板组的「搜寻新闻」步骤用的是自建同名类别，能正常显示。
+
+### 涉及文件
+
+- `src/js/store.js`、`src/js/ui/task-group.js`、`src/js/ui/task-create.js`、`index.html`
+- `tests/library-check.test.cjs`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+
+## [v0.50.5] - 2026-12-12（任务组步骤新增往期查重：对比项目库前几天的稿件）
+
+**修改者：Claude**
+
+- **起因**：每日新闻工作流第 1 天、第 2 天容易抓到同一条新闻（例如 12-10「美联储再加息 25 个基点」和 12-11「美联储再加息并放鹰」）。
+- **步骤设置（`src/js/store.js`、`index.html`、`src/js/ui/task-group.js`、`src/js/ui/task-create.js`、`src/js/ui/core.js`、`src/styles/main.css`）**：任务组步骤编辑窗新增「往期查重」：选项目库、子文件夹（留空用步骤标题）、对比前几天（默认 2）。存为步骤的 `libraryCheck`，随模板组保存和套用，手动执行、定时派发和自动工作流都带进请求。
+- **查重工具（`agent/tools_library.py`、`agent/tool_registry.py`、`agent/model_loop.py`、`agent_runtime.py`、`server.py`）**：新增 `check_library_duplicates`，只在步骤绑定了项目库时开放。本地服务按账号登记的项目解析文件夹，只读扫描今天之前最近 N 天的 .md / .txt / .docx 稿件，拆成一条条新闻后和今天的候选比：链接相同为「重复」，标题或要点相近为「疑似」，附往期日期和标题，由 AI 逐条决定是否剔除。系统提示要求初选多选几条、先查重再定稿、写完后用成品文件复核，并在执行汇报里说明剔除了哪几条。
+- **验证**：新增 `tests/test_library_check.py` 15 项（拆条与信源链接归属、口播稿拆条、日期选择与今天排除、.docx 读取、链接重复 / 疑似 / 新、成品文件复核、绑定失效报错、未绑定时不开放工具、模拟模型完整执行一次）和 `tests/library-check.test.cjs` 3 项（绑定清洗、带进执行请求、模板组保存与套用）；Python 单测 190 项、Node 单测 42 项全部通过。用「速览泉球V2」项目库的真实稿件试跑：12-11 的美联储那条被认成与 12-10 疑似重复，其余 9 条判为新。浏览器里检查了步骤编辑窗的设置、保存和重新打开回填。
+- **生效**：需要重启本地服务（重新双击 `start.bat`）后刷新页面，再到「每日产经新闻」模板组的「搜寻新闻」步骤里选上项目库。往期稿件需要每天同步到项目库。
+
+### 涉及文件
+
+- `agent/tools_library.py`、`agent/tool_registry.py`、`agent/model_loop.py`、`agent_runtime.py`、`server.py`
+- `src/js/store.js`、`src/js/ui/task-group.js`、`src/js/ui/task-create.js`、`src/js/ui/core.js`、`index.html`、`src/styles/main.css`
+- `tests/test_library_check.py`、`tests/library-check.test.cjs`、`docs/rules/development-rules.md`、`docs/logs/project-log.md`
+
+---
+
+
 ## [v0.50.4] - 2026-12-12（数据表盘新增布伦特原油价格栏）
 
 **修改者：Claude**

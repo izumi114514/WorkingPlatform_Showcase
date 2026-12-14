@@ -1,6 +1,4 @@
 // 首页仪表盘：背景图上传与裁剪、时钟、天气、模型与余额、待审批 / 报错汇总。
-// 由原 src/js/ui.js 拆出。各文件通过 Workbench.uiParts 共享：S 是跨文件共用的可变状态，
-// els 是页面元素缓存；用到其他文件的函数时，下方的转发函数会在调用时再去查找，不受加载顺序影响。
 (function (global) {
   'use strict';
 
@@ -9,12 +7,6 @@
   const S = U.state;
   const els = U.els;
 
-  // 来自其他文件的函数
-  function openGeminiModal() { return U.openGeminiModal.apply(this, arguments); }
-  function openTaskModal() { return U.openTaskModal.apply(this, arguments); }
-  function renderMemberAvatarPreview() { return U.renderMemberAvatarPreview.apply(this, arguments); }
-  function showToast() { return U.showToast.apply(this, arguments); }
-  function supervisorIsHandling() { return U.supervisorIsHandling.apply(this, arguments); }
 
   const providerBalanceCache = { gemini: null, deepseek: null, aliyun: null, agy_cli: null };
 
@@ -206,9 +198,9 @@
 
     if (isMemberAvatar) {
       S.memberFormAvatar = exportCanvas.toDataURL('image/jpeg', 0.86);
-      renderMemberAvatarPreview();
+      U.renderMemberAvatarPreview();
       closeBgCropModal();
-      showToast('头像裁剪完成，点击「保存档案」即可生效', { undoable: false });
+      U.showToast('头像裁剪完成，点击「保存档案」即可生效', { undoable: false });
       return;
     }
 
@@ -222,10 +214,10 @@
         .then(function () { return Workbench.account.saveAvatar(dataUrl); })
         .then(function () {
           closeBgCropModal();
-          showToast('已更新账号头像', { undoable: false });
+          U.showToast('已更新账号头像', { undoable: false });
         })
         .catch(function (err) {
-          showToast((err && err.message) || '账号头像保存失败，请重试', { undoable: false });
+          U.showToast((err && err.message) || '账号头像保存失败，请重试', { undoable: false });
         })
         .finally(function () {
           confirmBtn.disabled = false;
@@ -244,15 +236,15 @@
     if (saved) {
       renderDashboardVisual();
       closeBgCropModal();
-      showToast('已应用裁剪后的仪表盘背景图', { undoable: false });
+      U.showToast('已应用裁剪后的仪表盘背景图', { undoable: false });
     } else {
-      showToast('裁剪后的图片体积仍超出本地存储上限，请换一张图片重试', { undoable: false });
+      U.showToast('裁剪后的图片体积仍超出本地存储上限，请换一张图片重试', { undoable: false });
     }
   }
 
   function handleImageFileForCrop(file, mode) {
     if (!file || !file.type || file.type.indexOf('image/') !== 0) {
-      showToast('请选择图片文件', { undoable: false });
+      U.showToast('请选择图片文件', { undoable: false });
       return;
     }
     const reader = new FileReader();
@@ -262,7 +254,7 @@
         openBgCropModal(img, mode);
       };
       img.onerror = function () {
-        showToast('图片读取失败，请重试', { undoable: false });
+        U.showToast('图片读取失败，请重试', { undoable: false });
       };
       img.src = String(reader.result || '');
     };
@@ -612,7 +604,7 @@
         pill.className = 'dash-balance-pill muted';
         if (!reason || reason.indexOf('不支持') !== -1) {
           pill.textContent = '暂不支持查看';
-        } else if (reason.indexOf('start.bat') !== -1) {
+        } else if (reason.indexOf('需要本地服务') !== -1) {
           pill.textContent = '需启动本地服务';
         } else {
           pill.textContent = reason;
@@ -687,11 +679,11 @@
     const doneN = allTasks.filter(function (t) { return t.status === STATUS.DONE; }).length;
     const pendingList = allTasks.filter(function (t) {
       return t.status === STATUS.IN_PROGRESS && t.approval && t.approval.status === 'pending' &&
-        !supervisorIsHandling(t, 'approval');
+        !U.supervisorIsHandling(t, 'approval');
     });
     const errorList = allTasks.filter(function (t) {
       return t.status === STATUS.IN_PROGRESS && t.errorReport && t.errorReport.status === 'open' &&
-        !supervisorIsHandling(t, 'error');
+        !U.supervisorIsHandling(t, 'error');
     });
     const totalAlerts = pendingList.length + errorList.length;
 
@@ -731,7 +723,7 @@
       btn.className = 'error-view-btn';
       btn.textContent = '处理';
       btn.addEventListener('click', function () {
-        openTaskModal(task.id, { focusError: true });
+        U.openTaskModal(task.id, { focusError: true });
       });
       row.appendChild(btn);
 
@@ -756,7 +748,7 @@
       btn.className = 'approval-view-btn';
       btn.textContent = '查看';
       btn.addEventListener('click', function () {
-        openTaskModal(task.id, { focusApproval: true });
+        U.openTaskModal(task.id, { focusApproval: true });
       });
       row.appendChild(btn);
 
@@ -783,7 +775,7 @@
     els.resetDashboardBgBtn.addEventListener('click', function () {
       Workbench.store.setDashboardBg('');
       renderDashboardVisual();
-      showToast('已恢复默认背景', { undoable: false });
+      U.showToast('已恢复默认背景', { undoable: false });
     });
 
     // ---------- 背景图裁剪弹窗事件 ----------
@@ -912,7 +904,7 @@
     });
 
     els.dashModelsConfigBtn.addEventListener('click', function () {
-      openGeminiModal();
+      U.openGeminiModal();
     });
   }
 

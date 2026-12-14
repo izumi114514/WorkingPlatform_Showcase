@@ -1,6 +1,6 @@
 """项目内置字体库工具测试：扫描、别名匹配、复制到沙盒与防越界。"""
 
-import os
+from unittest.mock import patch
 import tempfile
 import unittest
 from pathlib import Path
@@ -81,7 +81,9 @@ class ProjectFontsTests(unittest.TestCase):
         self.assertTrue(all_res["ok"])
         self.assertEqual(all_res["count"], 3)
 
-    def test_registry_and_real_project_fonts_dir(self):
+    def test_registry_and_project_fonts_dir(self):
+        # 展示仓库不分发字体。通过真实工具注册表测试临时目录中的字体及复制内容。
+        self.enterContext(patch.object(tools_fonts, "FONTS_DIR", str(self.fonts_dir)))
         catalog = agent_runtime.get_callable_tools_catalog()
         font_entry = next((item for item in catalog if item["functionName"] == "get_project_fonts"), None)
         self.assertIsNotNone(font_entry)
@@ -90,16 +92,16 @@ class ProjectFontsTests(unittest.TestCase):
 
         res = tool_registry.execute_tool("get_project_fonts", {}, str(self.sandbox))
         self.assertTrue(res["ok"])
-        self.assertGreaterEqual(res["count"], 10)
+        self.assertEqual(res["count"], 3)
         self.assertEqual(tool_registry.summarize_tool_args("get_project_fonts", {}), "查看可用字体列表")
         self.assertIn("可用字体", tool_registry.summarize_tool_result("get_project_fonts", res))
 
-        # 验证从真实 fonts/ 复制黑体到临时沙盒
+        # 验证从测试字体目录复制黑体到临时沙盒
         copy_res = tool_registry.execute_tool("get_project_fonts", {"fonts": ["黑体"]}, str(self.sandbox))
         self.assertTrue(copy_res["ok"])
         target = self.sandbox / copy_res["fonts"][0]["sandboxPath"]
         self.assertTrue(target.is_file())
-        self.assertGreater(os.path.getsize(target), 1000)
+        self.assertEqual(target.read_bytes(), (self.fonts_dir / "simhei.ttf").read_bytes())
 
 
 if __name__ == "__main__":

@@ -1266,7 +1266,9 @@ button {
   color: #38bdf8;
 }
 
-/* 周期性任务期次标签（第 N 期 · 起/完成 时间） */
+/* 期号可以直接打开模板与往期记录。 */
+button.schedule-tag.is-cycle { cursor: pointer; }
+button.schedule-tag.is-cycle:hover { text-decoration: underline; }
 .schedule-tag.is-cycle {
   background: rgba(16, 185, 129, 0.12);
   color: #059669;
@@ -1357,6 +1359,68 @@ button {
 
 .delivery-contract .helper-text {
   margin: 0;
+}
+
+.quality-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quality-detail[hidden] {
+  display: none;
+}
+
+.quality-fail {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+
+.quality-fail .quality-on-fail {
+  flex: 1;
+  min-width: 0;
+}
+
+.quality-fail .quality-retries {
+  width: auto;
+  flex: none;
+}
+
+.quality-fail .quality-retries[hidden] {
+  display: none;
+}
+
+.quality-notes {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--prio-orange-text);
+}
+
+.quality-notes:empty {
+  display: none;
+}
+
+#modalQualityList a.btn {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.quality-issues {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quality-issue-extra {
+  display: block;
+  color: var(--text-secondary);
+  font-size: 12.5px;
 }
 
 .schedule-config-box {
@@ -1450,6 +1514,13 @@ button {
   background: var(--accent-progress-soft);
   color: var(--accent-progress);
   border: 1px solid rgba(217, 119, 6, 0.35);
+}
+
+/* 切断中：已要求停下，后台还没确认 */
+.exec-status-pill.stopping {
+  background: var(--accent-danger-soft);
+  color: var(--accent-danger);
+  border: 1px dashed rgba(220, 38, 38, 0.5);
 }
 
 .exec-status-pill.completed {
@@ -2635,7 +2706,7 @@ button {
 
 .task-modal-tabs {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 0 10px;
   border-bottom: 1px solid var(--border-subtle);
 }
@@ -2792,6 +2863,15 @@ button {
 }
 
 .record-history-card.is-error-record {
+  border-left: 3px solid rgba(239, 68, 68, 0.52);
+}
+
+.record-history-card.is-quality-passed {
+  border-left: 3px solid rgba(16, 185, 129, 0.55);
+}
+
+.record-history-card.is-quality-failed,
+.record-history-card.is-quality-error {
   border-left: 3px solid rgba(239, 68, 68, 0.52);
 }
 
@@ -3324,6 +3404,7 @@ button {
 .approval-v {
   color: var(--text-primary);
   word-break: break-word;
+  white-space: pre-line;
 }
 
 .approval-v.strong {
@@ -4925,6 +5006,21 @@ details.hist-row > .hist-row-sum {
   white-space: nowrap;
 }
 
+.hist-chip.is-quality {
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.hist-chip.is-quality:hover {
+  text-decoration: underline;
+}
+
+.hist-chip.is-quality.is-passed {
+  background: var(--prio-green-soft);
+  color: var(--prio-green-text);
+}
+
 .hist-chip.is-retry {
   background: var(--prio-orange-soft);
   color: var(--prio-orange-text);
@@ -6498,6 +6594,47 @@ a.hist-source-name:hover {
   margin: 0;
 }
 
+/* v0.50.5 往期查重：步骤绑定项目库 */
+.library-check-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.library-check-controls > select {
+  flex: 0 1 220px;
+  min-width: 160px;
+}
+
+.library-check-detail {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.library-check-detail[hidden] {
+  display: none;
+}
+
+.library-check-detail > input[type="text"] {
+  width: 200px;
+}
+
+.library-check-days {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.library-check-days input {
+  width: 64px;
+}
+
 .group-ref-option.is-checked {
   border-color: var(--accent-todo);
   background: var(--accent-todo-soft);
@@ -6706,6 +6843,28 @@ a.hist-source-name:hover {
   flex-wrap: wrap;
   cursor: auto;
 }
+
+.cycle-template-row .group-item-main { flex-basis: 100%; }
+.cycle-template-row .group-item-actions, .cycle-source-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cycle-source-actions { margin-top: 6px; }
+.cycle-history {
+  order: 2;
+  flex-basis: 100%;
+  display: grid;
+  gap: 4px;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.cycle-history .btn { justify-content: flex-start; white-space: normal; text-align: left; }
+#createCycleOptions { flex-wrap: wrap; margin-top: 10px; }
+#createCycleStart { width: 8em; }
+#templateManagerKinds { flex-wrap: wrap; }
 
 .template-manager-row .group-item-meta {
   overflow: hidden;
@@ -9504,6 +9663,8 @@ a.hist-source-name:hover {
   color: var(--accent-progress);
 }
 
+.task-card .exec-status-row .exec-status-pill.stopping { color: var(--accent-danger); }
+
 .task-card .exec-status-row .exec-status-pill.completed { --chip-dot: var(--accent-done); }
 
 .task-card .exec-status-row .exec-status-pill.failed {
@@ -10521,6 +10682,62 @@ a.hist-source-name:hover {
   line-height: 1.5;
 }
 
+/* v0.56.0 两边改了同一处：逐项选「用我的」或「用最新的」 */
+.edit-conflict-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  padding: 0 0 4px;
+  border: 0;
+}
+
+.edit-conflict-item legend {
+  margin-bottom: 6px;
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.edit-conflict-item .helper-text {
+  margin: 0;
+}
+
+.edit-conflict-option {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  font-size: 13px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.edit-conflict-option:hover {
+  border-color: var(--border-strong);
+}
+
+.edit-conflict-option:has(input:checked) {
+  border-color: var(--accent-todo);
+  background: var(--accent-todo-soft);
+}
+
+.edit-conflict-option input {
+  margin: 4px 0 0;
+  accent-color: var(--accent-todo);
+}
+
+.edit-conflict-value {
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
 /* ==================== v0.38.0 任务详情弹窗：操作栏、折叠卡片、统一样式 ==================== */
 #taskModal .task-info-panel {
   grid-template-columns: minmax(0, 1fr);
@@ -10803,7 +11020,8 @@ a.hist-source-name:hover {
   }
 }
 
-/* 审批、报错页签：和「任务信息」一样留出内边距，当前记录和历史记录都是圆角卡片 */
+/* 质检、审批、报错页签：和「任务信息」一样留出内边距，当前记录和历史记录都是圆角卡片 */
+#taskPanelQuality:not([hidden]),
 #taskPanelApproval:not([hidden]),
 #taskPanelError:not([hidden]) {
   display: flex;
@@ -10818,6 +11036,7 @@ a.hist-source-name:hover {
   border: 0;
 }
 
+#taskModal #taskPanelQuality .task-panel-empty,
 #taskModal #taskPanelApproval .task-panel-empty,
 #taskModal #taskPanelError .task-panel-empty {
   padding: 12px 2px;

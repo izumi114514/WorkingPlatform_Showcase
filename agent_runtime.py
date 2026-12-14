@@ -243,6 +243,13 @@ from agent.tools_video import (  # noqa: F401  视频模板工具
     clean_briefing_typography,
     render_briefing_preview,
 )
+from agent.tools_library import (  # noqa: F401  往期查重
+    PROJECTS_KEY as LIBRARY_PROJECTS_KEY,
+    _library_check,
+    library_check_guide,
+    resolve_library_check,
+    tool_check_library_duplicates,
+)
 from agent.tools_image import (  # noqa: F401  生图工具
     MAX_IMAGES_PER_TASK_DEFAULT,
     _image_tools,
@@ -289,6 +296,7 @@ from agent.tool_registry import (  # noqa: F401  工具总表
     GEMINI_TOOLS,
     GEMINI_MANAGER_TOOLS,
 )
+from agent.quality_check import previous_version_text, run_quality_check  # noqa: F401  AI 质检
 from agent.model_loop import (  # noqa: F401  模型对话循环
     MAX_AGENT_STEPS,
     DELIVERY_TOOL_ROUNDS,
@@ -374,6 +382,7 @@ def run_agent_task(
     image_gen_settings=None,
     briefing_motion=None,
     reasoning_effort="",
+    library_check=None,
 ):
     os.makedirs(os.path.join(sandbox_root, SHOWCASE_DIR), exist_ok=True)
     os.makedirs(os.path.join(sandbox_root, PROCESS_DIR), exist_ok=True)
@@ -496,6 +505,7 @@ def run_agent_task(
         + word_tool_guide
         + narration_guard
         + remotion_guard
+        + library_check_guide(library_check)
         + manager_tool_guide
     )
     if round_checkpoint:
@@ -706,6 +716,7 @@ def run_agent_task(
                     _image_tools(narration_credentials, stage_progress, previous_images,
                                  image_enabled_models, image_gen_settings), \
                     _briefing_motion(briefing_motion), \
+                    _library_check(library_check), \
                     _reasoning_effort(provider, reasoning_effort):
                 final_text, tool_steps, tool_approval_req, loop_error = run_loop(
                     api_key, effective_base_url, model, full_system, effective_user_prompt, sandbox_root, workspace_dir,

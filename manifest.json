@@ -2,7 +2,7 @@
   "id": "/",
   "name": "工作台",
   "short_name": "工作台",
-  "description": "任务与人员协作中心（本地服务 http://127.0.0.1:8765）",
+  "description": "任务与人员协作中心",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",

@@ -9,13 +9,15 @@ from unittest.mock import patch
 
 import environment_check
 import server
+from backend import runtime as service_runtime
+from backend.execution import worker
 
 
 class EnvironmentCheckTests(unittest.TestCase):
     def test_missing_required_exits_before_initializing_the_database(self):
         required = {"name": "Node.js", "status": "missing", "detail": "", "hint": "恢复内置 Node.js。"}
         report = {"ready": False, "required": [required], "recommended": []}
-        with patch.object(server, "STARTUP_ENVIRONMENT", None), \
+        with patch.object(service_runtime, "STARTUP_ENVIRONMENT", None), \
                 patch.object(environment_check, "inspect_environment", return_value=report), \
                 patch("server.state_store.init") as database, \
                 contextlib.redirect_stdout(io.StringIO()) as output:
@@ -40,6 +42,15 @@ class EnvironmentCheckTests(unittest.TestCase):
         self.assertEqual(statuses["FFmpeg / FFprobe"]["status"], "unavailable")
         self.assertEqual(statuses["pypdf"]["status"], "missing")
         self.assertIn("pip install pypdf", statuses["pypdf"]["hint"])
+
+    def test_showcase_video_requires_remotion_before_calling_the_model(self):
+        request = {"task": {"categoryId": "video"}, "categories": [{"id": "video", "name": "动效视频"}],
+                   "model": "test-model"}
+        with patch.object(environment_check, "remotion_missing_message", return_value="请安装 Remotion"), \
+                patch.object(worker.provider_config, "resolve_provider_credentials") as credentials:
+            with self.assertRaisesRegex(ValueError, "请安装 Remotion"):
+                worker._launch_background_agent_job(request, {}, "manual", "", {}, "")
+            credentials.assert_not_called()
 
     def test_incomplete_remotion_install_is_missing(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -83,6 +83,25 @@ def watch(presence, stop, interval=3.0):
     return thread
 
 
+def watch_parent(stop):
+    """启动程序通过标准输入保持联系：它关掉输入或意外退出，就调用 stop() 停止服务。"""
+    channel = os.dup(0)
+    # 子进程默认会继承标准输入，换成空设备，免得它们抢着读
+    blank = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(blank, 0)
+    os.close(blank)
+
+    def loop():
+        while os.read(channel, 1024):
+            pass
+        print("启动程序已退出，本地服务停止。", flush=True)
+        stop()
+
+    thread = threading.Thread(target=loop, name="workbench-parent-watch", daemon=True)
+    thread.start()
+    return thread
+
+
 def kill_own_children():
     """服务退出前结束自己启动的子进程（比如还在渲染的 Remotion、生图脚本），免得窗口关了它们还在后台占 CPU。"""
     if os.name != "nt":

@@ -10,7 +10,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-import server
+from backend import provider_config
+from backend import runtime as service_runtime
+from backend.execution import worker
+from backend.scheduler import dispatch
+from backend.scheduler import reconcile
 import state_store
 
 AI_MEMBER = {"id": "local", "name": "本地配音", "type": "ai", "modelMode": "local_tts",
@@ -26,14 +30,14 @@ class AutoWorkflowTests(unittest.TestCase):
         temp = patches.enter_context(tempfile.TemporaryDirectory())
         runtime = Path(temp) / "workspaces" / ".runtime"
         patches.enter_context(patch.multiple(
-            server, WORKSPACES_ROOT=str(Path(temp) / "workspaces"), RUNTIME_DIR=str(runtime),
+            service_runtime, WORKSPACES_ROOT=str(Path(temp) / "workspaces"), RUNTIME_DIR=str(runtime),
             JOBS_FILE=str(runtime / "jobs.json"), _jobs_store={}, _job_cancel_events={}, _runtime_initialized=True,
         ))
-        patches.enter_context(patch.object(server, "load_dotenv", return_value={}))
+        patches.enter_context(patch.object(service_runtime, "load_dotenv", return_value={}))
         state_store.init(str(runtime / "workbench.db"))
         self.addCleanup(lambda: state_store._conn.close())
         # 后台线程不真正启动模型
-        patches.enter_context(patch.object(server, "threading", SimpleNamespace(
+        patches.enter_context(patch.object(worker, "threading", SimpleNamespace(
             Thread=Mock(), Event=threading.Event, get_ident=threading.get_ident)))
         self.now = datetime.datetime.now()
 
@@ -46,7 +50,7 @@ class AutoWorkflowTests(unittest.TestCase):
                 "executionLogs": [], "createdAt": 1, "numberingRule": "delivery"}
         members = list({m["id"]: m for m in assignees}.values())
         state_store.commit(
-            collections=[{"key": server.MEMBERS_KEY, "value": json.dumps(members), "baseVersion": 0}],
+            collections=[{"key": provider_config.MEMBERS_KEY, "value": json.dumps(members), "baseVersion": 0}],
             tasks=[{"id": "grp", "data": task, "baseVersion": 0}],
         )
 
@@ -54,18 +58,18 @@ class AutoWorkflowTests(unittest.TestCase):
         return state_store.get_task("grp")[0]
 
     def finish(self, job, status="completed"):
-        with server.RUNTIME_LOCK:
-            stored = server._jobs_store[job["jobId"]]
-            stored.update(status=status, endedAt=server._now_ms() + 1, updatedAt=server._now_ms() + 1,
+        with service_runtime.RUNTIME_LOCK:
+            stored = service_runtime._jobs_store[job["jobId"]]
+            stored.update(status=status, endedAt=service_runtime._now_ms() + 1, updatedAt=service_runtime._now_ms() + 1,
                           error="模拟失败" if status == "failed" else "",
                           result=None if status == "failed" else {
                               "ok": True, "text": "成品", "files": ["结果展示/a.wav"], "toolSteps": [],
                               "agentUsed": True, "workspaceDir": "local_voice", "folderName": stored["folderName"]})
-        server.reconcile_jobs_once()
+        reconcile.reconcile_jobs_once()
 
     def run_first_step(self):
-        first, = server.check_due_scheduled_tasks_once(self.now)
-        server.reconcile_jobs_once()
+        first, = dispatch.check_due_scheduled_tasks_once(self.now)
+        reconcile.reconcile_jobs_once()
         self.finish(first)
         return first
 
@@ -74,42 +78,42 @@ class AutoWorkflowTests(unittest.TestCase):
         self.run_first_step()
         card = self.card()
         self.assertTrue(card["awaitingNextStep"])
-        job, = server.check_auto_workflow_once()
+        job, = dispatch.check_auto_workflow_once()
         log = self.card()["executionLogs"][0]
         self.assertEqual((log["id"], log["groupStepId"], log["triggerType"]), (job["logId"], "step2", "auto_workflow"))
         self.assertEqual(job["groupStepId"], "step2")
-        self.assertEqual(server.check_auto_workflow_once(), [])  # 正在跑，不重复派发
+        self.assertEqual(dispatch.check_auto_workflow_once(), [])  # 正在跑，不重复派发
         self.finish(job)
-        job3, = server.check_auto_workflow_once()
+        job3, = dispatch.check_auto_workflow_once()
         self.assertEqual(job3["groupStepId"], "step3")
         self.finish(job3)
         self.assertEqual(self.card()["status"], "awaiting_review")  # 最后一步完成照常进待验收
-        self.assertEqual(server.check_auto_workflow_once(), [])
+        self.assertEqual(dispatch.check_auto_workflow_once(), [])
 
     def test_failed_step_stops_the_workflow(self):
         self.install_group([AI_MEMBER, AI_MEMBER, AI_MEMBER])
         self.run_first_step()
-        job, = server.check_auto_workflow_once()
+        job, = dispatch.check_auto_workflow_once()
         self.finish(job, status="failed")
         self.assertEqual(self.card()["errorReport"]["status"], "open")
-        self.assertEqual(server.check_auto_workflow_once(), [])
+        self.assertEqual(dispatch.check_auto_workflow_once(), [])
 
     def test_manual_mode_waits_for_a_click(self):
         self.install_group([AI_MEMBER, AI_MEMBER], auto=False)
         self.run_first_step()
         self.assertTrue(self.card()["awaitingNextStep"])
-        self.assertEqual(server.check_auto_workflow_once(), [])
+        self.assertEqual(dispatch.check_auto_workflow_once(), [])
 
     def test_human_next_step_waits_for_a_person(self):
         self.install_group([AI_MEMBER, HUMAN])
         self.run_first_step()
-        self.assertEqual(server.check_auto_workflow_once(), [])
+        self.assertEqual(dispatch.check_auto_workflow_once(), [])
         self.assertTrue(self.card()["awaitingNextStep"])
 
     def test_ask_all_member_next_step_waits_for_a_person(self):
         self.install_group([AI_MEMBER, ASK_MEMBER])
         self.run_first_step()
-        self.assertEqual(server.check_auto_workflow_once(), [])
+        self.assertEqual(dispatch.check_auto_workflow_once(), [])
         self.assertTrue(self.card()["awaitingNextStep"])
 
     def test_kept_step_is_skipped_after_partial_rerun(self):
@@ -117,7 +121,7 @@ class AutoWorkflowTests(unittest.TestCase):
         self.install_group([AI_MEMBER, AI_MEMBER, AI_MEMBER])
         self.run_first_step()
         for _ in range(2):
-            self.finish(server.check_auto_workflow_once()[0])
+            self.finish(dispatch.check_auto_workflow_once()[0])
         card, version = state_store.get_task("grp")
         self.assertEqual(card["status"], "awaiting_review")
         kept_folder = card["groupItems"][1]["delivery"]["folderName"]
@@ -133,14 +137,14 @@ class AutoWorkflowTests(unittest.TestCase):
         card.update(status="in_progress", awaitingNextStep=True, autoWorkflowHold=False, completedAt=None)
         state_store.commit(tasks=[{"id": "grp", "data": card, "baseVersion": version}])
 
-        job3, = server.check_auto_workflow_once()
+        job3, = dispatch.check_auto_workflow_once()
         self.assertEqual(job3["groupStepId"], "step3")  # 跳过保留的第 2 步
         self.finish(job3)
         card = self.card()
         self.assertEqual(card["status"], "awaiting_review")
         self.assertEqual(card["groupItems"][1]["delivery"]["folderName"], kept_folder)
         self.assertTrue(card["groupItems"][1]["kept"])
-        self.assertEqual(server.check_auto_workflow_once(), [])
+        self.assertEqual(dispatch.check_auto_workflow_once(), [])
 
 
 if __name__ == "__main__":

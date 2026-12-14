@@ -15,7 +15,7 @@ function openStore(data = new Map()) {
     },
     console,
   });
-  for (const script of ['task-inputs.js', 'store.js']) {
+  for (const script of [...require('../store-scripts.cjs')]) {
     const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', script), 'utf8');
     vm.runInContext(source, context, { filename: script });
   }
@@ -91,10 +91,13 @@ test('review confirmation does not create a duplicate recurring task', () => {
   const { log } = store.startTaskExecution(task.id, { executorType: 'human' });
   const delivery = store.moveTask(task.id, STATUS.REVIEW);
   assert.equal(delivery.executionLogs.find((entry) => entry.id === log.id).status, 'completed');
-  assert.equal(delivery.cycleClosed, true);
-  assert.equal(store.getTasks().filter((entry) => entry.spawnedFromTaskId === task.id).length, 1);
+  assert.equal(delivery.schedule, null);
+  assert.equal(store.getTaskTemplateById(delivery.sourceTemplateId).lastCycleIndex, 1);
+  assert.equal(store.getCycleHistory(delivery.sourceTemplateId).length, 1);
+  assert.equal(store.getTaskTemplates().length, 1);
   assert.equal(store.confirmTaskReview(task.id, delivery.updatedAt).status, STATUS.DONE);
-  assert.equal(store.getTasks().filter((entry) => entry.spawnedFromTaskId === task.id).length, 1);
+  assert.equal(store.getCycleHistory(delivery.sourceTemplateId).length, 1);
+  assert.equal(store.getTaskTemplates().length, 1);
 });
 
 test('parent reaches review after its required child is accepted', () => {
@@ -189,8 +192,10 @@ test('a round is a delivery cycle: retries stay in the round, delivery or rework
 
 function openSync() {
   const context = vm.createContext({ window: {}, console });
-  const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', 'state-sync.js'), 'utf8');
-  vm.runInContext(source, context, { filename: 'state-sync.js' });
+  for (const file of ['state/merge.js', 'state/sync.js']) {
+    const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'js', file), 'utf8');
+    vm.runInContext(source, context, { filename: file });
+  }
   return context.window.Workbench.stateSync;
 }
 
@@ -634,7 +639,7 @@ test('OpenAI probe reads supported reasoning levels from the rejection message',
     window: { localStorage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) } },
     console,
   });
-  for (const script of ['task-inputs.js', 'store.js', 'gemini.js']) {
+  for (const script of [...require('../store-scripts.cjs'), 'gemini.js']) {
     vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'src', 'js', script), 'utf8'), context, { filename: script });
   }
   const parse = context.window.Workbench.gemini.parseOpenAIReasoningProbe;

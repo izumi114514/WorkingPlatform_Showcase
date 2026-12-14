@@ -9,7 +9,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 
 const TASKS_KEY = 'workbench_tasks_v1';
-const SCRIPTS = ['task-inputs.js', 'store.js', 'gemini.js', 'settlement.js'];
+const SCRIPTS = [...require('./store-scripts.cjs'), 'gemini.js', 'settlement.js', 'launch-gate.js'];
 
 function stableStringify(value) {
   if (value === null || typeof value !== 'object') return JSON.stringify(value);
@@ -38,6 +38,7 @@ function main() {
 
   const context = vm.createContext({
     window: {
+      workbenchDesktop: process.env.WORKBENCH_DESKTOP === '1',
       localStorage: {
         getItem: (key) => (data.has(key) ? data.get(key) : null),
         setItem: (key, value) => data.set(key, String(value)),
@@ -81,14 +82,32 @@ function main() {
         }
       });
       break;
-    case 'beginScheduledRun':
-      result = Workbench.settlement.beginScheduledRun(args);
+    case 'prepareCycles':
+      result = Workbench.store.prepareCycles(args);
+      break;
+    case 'openRun':
+      result = Workbench.launchGate.openRun(args);
+      break;
+    case 'confirmLaunch':
+      result = Workbench.launchGate.confirmLaunch(args);
+      break;
+    case 'requestRunStop':
+      result = Workbench.store.requestRunStop(args.taskId, args);
+      break;
+    case 'trashMember':
+      result = Workbench.store.trashMember(args);
+      break;
+    case 'restoreMember':
+      result = Workbench.store.restoreMember(args);
+      break;
+    case 'dropTrashedMembers':
+      result = Workbench.store.dropTrashedMembers(args);
       break;
     case 'listAutoWorkflowDue':
       result = Workbench.settlement.listAutoWorkflowDue();
       break;
-    case 'beginAutoWorkflowStep':
-      result = Workbench.settlement.beginAutoWorkflowStep(args);
+    case 'listQualityFollowUps':
+      result = Workbench.settlement.listQualityFollowUps();
       break;
     case 'reportOrphanLogs':
       result = Workbench.settlement.reportOrphanLogs(args);

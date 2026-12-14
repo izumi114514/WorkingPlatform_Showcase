@@ -17,6 +17,8 @@ import uuid
 from contextlib import suppress
 from pathlib import Path, PureWindowsPath
 
+import app_config
+
 FINAL = "final"
 ALL = "all"
 
@@ -101,7 +103,7 @@ def _project_root(raw, app_root):
     root = Path(raw.strip()).resolve()
     if not root.is_dir():
         raise LibraryError("找不到这个文件夹，请重新选择。")
-    if root.is_relative_to(Path(app_root).resolve()):
+    if any(root.is_relative_to(folder) for folder in [Path(app_root).resolve(), *app_config.protected_dirs()]):
         raise LibraryError("请选择工作台安装目录之外的文件夹。")
     return root
 

@@ -32,7 +32,7 @@
         await Workbench.account.ensureLogin();
         break;
       } catch (err) {
-        showStartupError('请双击 start.bat 启动本地服务并保持黑窗口开启，页面会自动重连。（' + ((err && err.message) || '连接失败') + '）');
+        showStartupError('请' + Workbench.host.restart + '，并保持' + Workbench.host.service + '开启，页面会自动重连。（' + ((err && err.message) || '连接失败') + '）');
         await new Promise(function (resolve) { setTimeout(resolve, 3000); });
       }
     }
@@ -41,7 +41,7 @@
         await Workbench.stateSync.init();
         break;
       } catch (err) {
-        showStartupError('请双击 start.bat 启动本地服务并保持黑窗口开启，页面会自动重连。（' + ((err && err.message) || '连接失败') + '）');
+        showStartupError('请' + Workbench.host.restart + '，并保持' + Workbench.host.service + '开启，页面会自动重连。（' + ((err && err.message) || '连接失败') + '）');
         await new Promise(function (resolve) { setTimeout(resolve, 3000); });
       }
     }

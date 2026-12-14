@@ -1,6 +1,4 @@
 // 数据表盘：汇率、美债十年期利率、联邦基金利率、黄金价格、Nasdaq 科技七姐妹，每 5 分钟自动刷新；各板块可折叠。
-// 由原 src/js/ui.js 拆出。各文件通过 Workbench.uiParts 共享：S 是跨文件共用的可变状态，
-// els 是页面元素缓存；用到其他文件的函数时，下方的转发函数会在调用时再去查找，不受加载顺序影响。
 (function (global) {
   'use strict';
 
@@ -9,9 +7,6 @@
   const S = U.state;
   const els = U.els;
 
-  // 来自其他文件的函数
-  function formatTimeWithSeconds() { return U.formatTimeWithSeconds.apply(this, arguments); }
-  function showToast() { return U.showToast.apply(this, arguments); }
 
   // -------------------- 数据表盘（汇率 / 美债10Y / 黄金） --------------------
 
@@ -945,7 +940,7 @@
 
   // 本地服务还是旧版本时行情里没有布伦特原油，提示重启服务
   function brentSection(data) {
-    return data.brent || { ok: false, error: '本地服务还是旧版本，没有这一栏的数据。关掉黑窗口、重新双击 start.bat 后刷新页面即可。' };
+    return data.brent || { ok: false, error: '本地服务还是旧版本，没有这一栏的数据。请' + Workbench.host.restart + '，再刷新页面。' };
   }
 
   function renderMarketDashboard(data) {
@@ -954,7 +949,7 @@
     if (els.marketUpdatedText) {
       els.marketUpdatedText.textContent = data.updatedAtText
         ? data.updatedAtText.split(' ').pop()
-        : formatTimeWithSeconds(data.updatedAt || Date.now());
+        : U.formatTimeWithSeconds(data.updatedAt || Date.now());
     }
     updateMarketCountdownUI();
     renderMarketFx(data.fx);
@@ -967,7 +962,7 @@
 
   // 本地服务还是旧版本时行情里没有七姐妹，提示重启服务
   function nasdaqSection(data) {
-    return data.nasdaq || { ok: false, error: '本地服务还是旧版本，没有这一栏的数据。关掉黑窗口、重新双击 start.bat 后刷新页面即可。' };
+    return data.nasdaq || { ok: false, error: '本地服务还是旧版本，没有这一栏的数据。请' + Workbench.host.restart + '，再刷新页面。' };
   }
 
   async function loadMarketDashboard(force) {
@@ -991,20 +986,20 @@
       S.marketDataCache = data;
       renderMarketDashboard(data);
       if (force) {
-        showToast('数据表盘已更新至最新行情', { undoable: false });
+        U.showToast('数据表盘已更新至最新行情', { undoable: false });
       }
     } catch (err) {
       if (els.marketOfflineBanner) {
         els.marketOfflineBanner.hidden = false;
         els.marketOfflineBanner.textContent =
           '获取行情失败：' + (err && err.message ? err.message : '未连接到本地服务 server.py') +
-          '。请确认已通过 start.bat 启动最新版本地服务且本机可访问网络。';
+          '。请确认' + Workbench.host.service + '正在运行，且本机可以上网。';
       }
       if (els.marketUpdatedText && !S.marketDataCache) {
         els.marketUpdatedText.textContent = '连接失败';
       }
       if (force) {
-        showToast('行情刷新失败，请检查本地服务与网络连接', { undoable: false });
+        U.showToast('行情刷新失败，请检查本地服务与网络连接', { undoable: false });
       }
     } finally {
       marketFetching = false;

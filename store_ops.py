@@ -121,6 +121,8 @@ def run(op, args=None, retries=4, timeout=60):
             col_versions = {k: v["version"] for k, v in snap["collections"].items()}
             task_versions = {entry["data"]["id"]: entry["version"] for entry in snap["tasks"]}
             out = _run_node(payload, timeout)
+            if op == "prepareCycles" and payload["args"].get("dryRun"):
+                return out.get("result")
 
             cols = [{"key": k, "value": v, "baseVersion": col_versions.get(k, 0)}
                     for k, v in (out.get("collections") or {}).items()]

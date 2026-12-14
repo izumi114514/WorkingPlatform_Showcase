@@ -9,6 +9,7 @@ from agent.execution import check_execution_cancelled
 from agent.sandbox import REPORT_DOCX
 from agent.tools_basic import tool_export_word_docx, tool_fetch_url, tool_list_files, tool_read_file, tool_run_python, tool_web_search, tool_write_file
 from agent.tools_fonts import tool_get_project_fonts
+from agent.tools_library import library_check_active, tool_check_library_duplicates
 from agent.tools_image import tool_generate_images
 from agent.tools_video import tool_render_remotion_video
 from agent.tools_narration import tool_build_narration_timeline, tool_synthesize_narration_segments, tool_synthesize_speech, tool_transcribe_narration
@@ -48,6 +49,8 @@ def execute_tool(name, args, sandbox_root, staged_publish_tasks=None, is_manager
         return tool_get_project_fonts(args, sandbox_root)
     if name == "run_python":
         return tool_run_python(args, sandbox_root)
+    if name == "check_library_duplicates":
+        return tool_check_library_duplicates(args, sandbox_root)
     if name == "publish_todo_task":
         if not is_manager:
             return {"ok": False, "error": "当前任务无权发布子任务（仅主管执行主任务 M 时可派发 S 级子任务，禁止转派三级子任务）"}
@@ -113,6 +116,10 @@ def summarize_tool_args(name, args):
         return "查看可用字体列表"
     if name == "run_python":
         return str(args.get("script_name") or "code/run_script.py")[:60]
+    if name == "check_library_duplicates":
+        if isinstance(args.get("items"), list) and args["items"]:
+            return f"{len(args['items'])} 条候选"
+        return str(args.get("draft_file") or "")[:60]
     if name == "publish_todo_task":
         title = str(args.get("title") or "")[:40]
         assignee = str(args.get("assignee_name") or args.get("assigneeName") or "").strip()
@@ -158,6 +165,8 @@ def summarize_tool_result(name, res):
         return f"可用字体 {res.get('count', 0)} 个"
     if name == "run_python":
         return f"退出码 {res.get('returncode', 0)}，stdout {len(res.get('stdout') or '')} 字符"
+    if name == "check_library_duplicates":
+        return str(res.get("summary") or "查重完成")[:90]
     if name == "publish_todo_task":
         t = (res.get("task") or {}).get("title") or ""
         return f"已登记拟发布任务：{t[:42]}"
@@ -483,6 +492,46 @@ TOOL_SPECS = [
 ]
 
 
+LIBRARY_CHECK_TOOL = "check_library_duplicates"
+TOOL_SPECS.append({
+    "name": LIBRARY_CHECK_TOOL,
+    "description": "往期查重：把今天的候选新闻和步骤绑定的项目库里、今天之前最近几天的稿件逐条比对（日期和项目库由系统决定，无需传）。"
+                   "链接相同判为 duplicate，标题或要点相近判为 suspect，并列出对应的往期日期和标题；是否剔除由你逐条判断。"
+                   "初选候选后用 items 调用一次，定稿写入文件后再用 draft_file 复核一次。",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "items": {
+                "type": "array",
+                "description": "今天的候选新闻，每条一个对象（建议比最终条数多选 3~5 条）。",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "title": {"type": "string", "description": "新闻标题"},
+                        "summary": {"type": "string", "description": "一句话概括（可选，有助于识别换了说法的同一事件）"},
+                        "urls": {"type": "array", "items": {"type": "string"}, "description": "这条新闻的信源链接（可选，强烈建议填写）"},
+                    },
+                    "required": ["title"],
+                },
+            },
+            "draft_file": {
+                "type": "string",
+                "description": "已写好的稿件在当前任务目录内的相对路径（如 结果展示/速览20261212.md），用于定稿后复核；与 items 二选一。",
+            },
+        },
+        "required": [],
+    },
+})
+
+
+def visible_tool_names():
+    """本次执行开放给模型的工具：往期查重只在步骤绑定了项目库时出现。"""
+    names = {spec["name"] for spec in TOOL_SPECS} | {MANAGER_PUBLISH_TOOL_SPEC["name"]}
+    if not library_check_active():
+        names.discard(LIBRARY_CHECK_TOOL)
+    return names
+
+
 MANAGER_PUBLISH_TOOL_SPEC = {
     "name": "publish_todo_task",
     "description": "【主管专属】发布一条必做子任务，可指定优先级、执行人员与任务类别。工作台按主管设置自动建卡或启动，并记录发布人。",
@@ -602,6 +651,12 @@ TOOL_CATALOG_META = {
         "module": "agent/tools_fonts.py",
         "icon": "🔤",
         "summary": "提供项目内置常用中英文字体（微软雅黑、黑体、思源黑体/宋体等），一键复制到任务沙盒供绘图与封面使用，无需访问系统目录",
+    },
+    "check_library_duplicates": {
+        "name": "往期查重",
+        "module": "agent/tools_library.py",
+        "icon": "🔁",
+        "summary": "步骤绑定项目库后可用：对比库里今天之前最近几天的 .md / .txt / .docx 稿件，标出重复和疑似重复的新闻",
     },
     "run_python": {
         "name": "Python 沙盒执行",
